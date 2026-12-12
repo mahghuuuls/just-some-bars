@@ -14,25 +14,35 @@ public final class ClientSetup {
 
     public static void initialize() {
         HealthOverlay overlay = new HealthOverlay();
+        DefenseOverlay defense = new DefenseOverlay();
         MinecraftForge.EVENT_BUS.register(overlay);
+        MinecraftForge.EVENT_BUS.register(defense);
         if (FMLLaunchHandler.isDeobfuscatedEnvironment()) {
-            MinecraftForge.EVENT_BUS.register(new DevelopmentSelector(overlay));
+            MinecraftForge.EVENT_BUS.register(new DevelopmentSelector(overlay, defense));
         }
     }
 
     public static final class DevelopmentSelector {
         private final KeyBinding cycle = new KeyBinding("key.jsb.cycleHealth", Keyboard.KEY_NONE, "Just Some Bars");
         private final HealthOverlay overlay;
+        private final DefenseOverlay defense;
+        private final KeyBinding armor = new KeyBinding("key.jsb.armor", Keyboard.KEY_NONE, "Just Some Bars");
+        private final KeyBinding toughness = new KeyBinding("key.jsb.toughness", Keyboard.KEY_NONE, "Just Some Bars");
         private HealthFrame.Owner selected = HealthFrame.Owner.BARS;
 
-        private DevelopmentSelector(HealthOverlay overlay) {
+        private DevelopmentSelector(HealthOverlay overlay, DefenseOverlay defense) {
             this.overlay = overlay;
+            this.defense = defense;
             ClientRegistry.registerKeyBinding(cycle);
+            ClientRegistry.registerKeyBinding(armor);
+            ClientRegistry.registerKeyBinding(toughness);
         }
 
         @SubscribeEvent
         public void onTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
+            while (armor.isPressed()) defense.toggleArmor();
+            while (toughness.isPressed()) defense.toggleToughness();
             while (cycle.isPressed()) {
                 switch (selected) {
                     case BARS: selected = HealthFrame.Owner.ORIGINAL; break;
