@@ -59,6 +59,7 @@ public final class DefenseOverlay {
         }
         // Hidden suppresses vanilla too. An unavailable requested rating instead releases control.
         ownsArmor = !showArmor || ratings.armor != null;
+        ratings = ratings.visible(false, false);
     }
 
     @SubscribeEvent

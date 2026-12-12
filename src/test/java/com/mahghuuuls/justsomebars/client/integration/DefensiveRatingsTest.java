@@ -26,6 +26,32 @@ class DefensiveRatingsTest {
         assertTrue(reader.read(attributes, false, false).isEmpty());
     }
 
+    @Test void hidesZerosIndependentlyAndRestoresPositiveValues() {
+        IAttributeInstance armor = attributes.registerAttribute(ARMOR);
+        IAttributeInstance toughness = attributes.registerAttribute(ARMOR_TOUGHNESS);
+        double[][] steps = {{16, 8}, {6, 0}, {0, 4}, {0, 0}, {16, 8}, {0, 0.004}};
+        for (double[] step : steps) {
+            armor.setBaseValue(step[0]);
+            toughness.setBaseValue(step[1]);
+            DefenseFrame raw = reader.read(attributes, true, true);
+            DefenseFrame visible = raw.visible(false, false);
+            assertEquals(step[0], raw.armor);
+            assertEquals(step[1], raw.toughness);
+            assertEquals(step[0] > 0 ? raw.armor : null, visible.armor);
+            assertEquals(step[1] > 0 ? raw.toughness : null, visible.toughness);
+            assertEquals(step[0] == 0 && step[1] == 0, visible.isEmpty());
+        }
+    }
+
+    @Test void alwaysShowIsIndependentAndCannotInventAnAbsentRating() {
+        DefenseFrame zero = new DefenseFrame(0.0, 0.0);
+        assertEquals(0.0, zero.visible(true, false).armor);
+        assertNull(zero.visible(true, false).toughness);
+        assertNull(zero.visible(false, true).armor);
+        assertEquals(0.0, zero.visible(false, true).toughness);
+        assertTrue(DefenseFrame.EMPTY.visible(true, true).isEmpty());
+    }
+
     @Test void usesEffectiveValuesAndKeepsSnapshotsIndependent() {
         IAttributeInstance toughness = attributes.registerAttribute(ARMOR_TOUGHNESS);
         toughness.setBaseValue(4);
