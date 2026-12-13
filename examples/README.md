@@ -27,3 +27,9 @@ The default shortage highlight lasts 300 ms. Separate resources do not share the
 The optional last Entry constructor argument, reserveWhenHidden, recommends whether Automatic spacing keeps a slot while a resource temporarily fades. The earlier constructors default to true. Fixed reserves available slots and Compact closes them. Per-entry choices take precedence. Explicitly hidden, absent, released and native entries reserve no JSB slot. Lower order numbers are closer to the hotbar. Use 10 for stamina and 20 for mana. Equal requests are ordered by namespaced ID.
 
 A client replacing hunger can call `FoodClaim claim = Hud.claimFood(1, "jafs");` after both mods initialize. Check `claim.active()` and call `claim.close()` on removal. Keep this optional extension behind a linkage guard on older builds. JSB hides the vanilla food row and skips its own replacement while claimed. Providers keep drawing their own food UI and should leave the shared height alone. JAFS 1.2.0 already suppresses vanilla food and reserves ten pixels. Its presence also triggers the handoff without the new call. Neither path writes a player preference.
+
+## Optional markers and damage trails
+
+A shield provider can return `Reading.resource(points, capacity).withDamageTrail().withThreshold(40, 0xffcc44)`. Repeat the recommendations on each snapshot. A new reading without a threshold removes the marker. The position is in the same units as the value, so `Reading.scaled(temperature, -20, 80).withThreshold(50, 0xff6600)` places it at 70%. Nonfinite and out-of-range positions omit the marker. A reading has at most one marker. The last call wins.
+
+Only recommend trails for loss-bearing pools. Leave ordinary mana and stamina spending unmarked. Crossing a threshold has no gameplay or shortage effect. Guard these optional methods for older v1 builds that lack them, for example by catching NoSuchMethodError around only these calls and returning the base reading.

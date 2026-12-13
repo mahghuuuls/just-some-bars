@@ -36,7 +36,7 @@ public final class ProviderRegistry extends Hud {
     private FoodClaim food;
     private final Supplier<Object> session;
     private final LongSupplier clock;
-    private Preset preset = Preset.NORMAL;
+    private final SurvivalLayout layout;
     private final Map<String, FeedbackPolicy> policies = new HashMap<>();
 
     public ProviderRegistry(BooleanSupplier current, Function<String, Double> attributes,
@@ -47,6 +47,13 @@ public final class ProviderRegistry extends Hud {
 
     public ProviderRegistry(BooleanSupplier current, Function<String, Double> attributes,
                             BiConsumer<String, Throwable> report, Supplier<Object> session, LongSupplier clock) {
+        this(current, attributes, report, session, clock, new SurvivalLayout());
+    }
+
+    public ProviderRegistry(BooleanSupplier current, Function<String, Double> attributes,
+                            BiConsumer<String, Throwable> report, Supplier<Object> session, LongSupplier clock,
+                            SurvivalLayout layout) {
+        this.layout = layout;
         this.session = session;
         this.clock = clock;
         this.current = current;
@@ -55,15 +62,15 @@ public final class ProviderRegistry extends Hud {
     }
 
     public void preset(Preset value) {
-        preset = Objects.requireNonNull(value);
-        if (value == Preset.OFF) slots.values().forEach(slot -> slot.timeline.cancelVisuals());
+        layout.effects.preset(value);
+        if (value == Preset.OFF) slots.values().forEach(Slot::cancel);
     }
 
     public void configure(String id, FeedbackPolicy policy) {
         if (policy == null) policies.remove(id);
         else policies.put(id, policy);
         Slot slot = slots.get(id);
-        if (slot != null) slot.timeline.cancelVisuals();
+        if (slot != null) slot.cancel();
     }
 
     public void start() {
@@ -170,6 +177,7 @@ public final class ProviderRegistry extends Hud {
         ProviderRow row;
         Display owner = Display.ORIGINAL;
         Object identity;
+        final MeterEffects.Clock trail;
         FeedbackTimeline timeline = new FeedbackTimeline();
         boolean released;
         boolean disabled;
@@ -179,6 +187,12 @@ public final class ProviderRegistry extends Hud {
             this.source = source;
             this.entry = entry;
             this.reader = reader;
+            trail = layout.effects.new Clock(entry.id);
+        }
+
+        void cancel() {
+            trail.clear();
+            timeline.cancelVisuals();
         }
 
         FeedbackPolicy policy() {
@@ -188,6 +202,7 @@ public final class ProviderRegistry extends Hud {
 
         void bind(Object token) {
             if (identity == token) return;
+            trail.clear();
             identity = token;
             timeline = new FeedbackTimeline();
         }
@@ -204,11 +219,11 @@ public final class ProviderRegistry extends Hud {
                 }
 
                 @Override public boolean confirmedShortage(long sequence) {
-                    return valid() && timeline.confirm(sequence, clock.getAsLong(), policy(), preset);
+                    return valid() && timeline.confirm(sequence, clock.getAsLong(), policy(), layout.effects.preset());
                 }
 
                 @Override public boolean request(Effect effect) {
-                    return valid() && timeline.request(effect, clock.getAsLong(), policy(), preset);
+                    return valid() && timeline.request(effect, clock.getAsLong(), policy(), layout.effects.preset());
                 }
             };
         }
@@ -220,7 +235,10 @@ public final class ProviderRegistry extends Hud {
                 FeedbackPolicy settings = policy();
                 owner = settings.owner;
                 Reading reading = Objects.requireNonNull(reader.get(), "null HUD reading");
-                row = timeline.project(new ProviderRow(entry, reading), now, settings, preset);
+                Entry.Mode mode = MeterPlan.resolve(entry, reading, layout.presentation.get(entry.id));
+                MeterEffects.Frame effects = trail.sample(token, reading,
+                        owner == Display.BARS && mode != Entry.Mode.VALUE, reading.recommendTrail, now);
+                row = timeline.project(new ProviderRow(entry, reading, effects), now, settings, layout.effects.preset());
             } catch (RuntimeException | LinkageError failure) {
                 fail("reading", failure);
             }
@@ -228,7 +246,7 @@ public final class ProviderRegistry extends Hud {
 
         void fail(String operation, Throwable failure) {
             row = null;
-            timeline.cancelVisuals();
+            cancel();
             if (!reported || disabled) report.accept("Failed " + operation + " " + entry.id + " from " + source, failure);
             reported = true;
         }

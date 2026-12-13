@@ -16,11 +16,12 @@ public final class ClientSetup {
     private ClientSetup() {}
 
     public static void initialize() {
-        HealthOverlay overlay = new HealthOverlay();
+        ProviderOverlay providers = new ProviderOverlay(LAYOUT);
+        HealthOverlay overlay = new HealthOverlay(providers::session);
         DefenseOverlay defense = new DefenseOverlay(LAYOUT);
         MinecraftForge.EVENT_BUS.register(overlay);
         MinecraftForge.EVENT_BUS.register(defense);
-        MinecraftForge.EVENT_BUS.register(new ProviderOverlay(LAYOUT));
+        MinecraftForge.EVENT_BUS.register(providers);
         if (FMLLaunchHandler.isDeobfuscatedEnvironment()) {
             MinecraftForge.EVENT_BUS.register(new DevelopmentSelector(overlay, defense));
         }

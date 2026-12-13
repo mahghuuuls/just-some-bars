@@ -44,7 +44,11 @@ public final class LabelFormat {
     }
 
     public static double fraction(Reading r) {
+        return fraction(r, r.value);
+    }
+
+    static double fraction(Reading r, double value) {
         if (r.range == Reading.Range.NONE) return 0;
-        return Math.max(0, Math.min(1, (r.value - r.low) / (r.high - r.low)));
+        return Math.max(0, Math.min(1, (value - r.low) / (r.high - r.low)));
     }
 }

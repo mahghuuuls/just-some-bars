@@ -19,7 +19,7 @@ class HealthFrameTest {
         assertSame(HealthFrame.ORIGINAL, HealthFrame.capture(BARS, 10, 0, 0));
         assertSame(HealthFrame.ORIGINAL, HealthFrame.capture(BARS, Float.NaN, 20, 0));
         assertSame(HealthFrame.ORIGINAL, HealthFrame.capture(BARS, 10, Float.POSITIVE_INFINITY, 0));
-        assertSame(HealthFrame.ORIGINAL, HealthFrame.capture(BARS, 10, 20, 4));
+        assertSame(HealthFrame.ORIGINAL, HealthFrame.capture(BARS, 10, 20, Float.NaN));
     }
 
     @Test void honorsExplicitOwners() {

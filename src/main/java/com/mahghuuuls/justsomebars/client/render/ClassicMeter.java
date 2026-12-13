@@ -1,6 +1,7 @@
 package com.mahghuuuls.justsomebars.client.render;
 
 import com.mahghuuuls.justsomebars.Tags;
+import com.mahghuuuls.justsomebars.core.MeterEffects.Frame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
@@ -14,7 +15,8 @@ final class ClassicMeter {
             new ResourceLocation(Tags.MOD_ID, "textures/gui/hud/frames/classic.png");
     private ClassicMeter() {}
 
-    static void draw(int x, int top, int width, int height, int pixels, int rgb, int background, int segments, float opacity) {
+    static void draw(int x, int top, int width, int height, int pixels, int rgb, int background, int segments, float opacity,
+                     Frame effects) {
         background = (background & 0xffffff) | (Math.round(255 * opacity) << 24);
         TextureManager textures = Minecraft.getMinecraft().getTextureManager();
         Gui.drawRect(x + 2, top + 2, x + width - 2, top + height - 2, background);
@@ -24,6 +26,7 @@ final class ClassicMeter {
             GlStateManager.color(((rgb >> 16) & 255) / 255F, ((rgb >> 8) & 255) / 255F, (rgb & 255) / 255F, opacity);
             Gui.drawScaledCustomSizeModalRect(x + 2, top + 2, 0, 0, 16, 8, pixels, height - 4, 16, 8);
         }
+        trail(x + 2, top + 2, width - 4, height - 4, pixels, effects, opacity);
         for (int i = 1; i < segments; i++) {
             int divider = x + 2 + Math.round((width - 4) * i / (float) segments);
             // The empty track needs contrast too, so remaining charges can be counted.
@@ -34,6 +37,18 @@ final class ClassicMeter {
         GlStateManager.color(1, 1, 1, opacity);
         textures.bindTexture(FRAME);
         drawFrame(x, top, width, height);
+        int marker = effects.markerPixel(width - 4);
+        if (marker >= 0) {
+            int at = x + 2 + marker;
+            Gui.drawRect(at, top + 1, at + 1, top + height - 1, (background & 0xff000000) | effects.markerRgb);
+        }
+    }
+
+    static void trail(int x, int y, int width, int height, int fill, Frame effects, float opacity) {
+        int end = (int) Math.round(width * effects.edge);
+        if (end <= fill) return;
+        int alpha = Math.round(255 * effects.opacity * opacity);
+        Gui.drawRect(x + fill, y, x + end, y + height, (alpha << 24) | effects.color);
     }
 
     // Stretch only the center pixel on each edge. The four corners stay at native scale.

@@ -29,9 +29,7 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 
 public final class ProviderOverlay {
     private final Minecraft mc = Minecraft.getMinecraft();
-    private final ProviderRegistry registry = new ProviderRegistry(this::current, this::attribute,
-            (message, cause) -> LogManager.getLogger("justsomebars").warn(message, cause),
-            this::session, () -> System.nanoTime() / 1_000_000L);
+    private final ProviderRegistry registry;
     private Object token;
     private EntityPlayerSP sessionPlayer;
     private WorldClient world;
@@ -52,6 +50,9 @@ public final class ProviderOverlay {
 
     ProviderOverlay(SurvivalLayout layout) {
         this.layout = layout;
+        registry = new ProviderRegistry(this::current, this::attribute,
+                (message, cause) -> LogManager.getLogger("justsomebars").warn(message, cause),
+                this::session, () -> System.nanoTime() / 1_000_000L, layout);
         ModContainer mod = Loader.instance().getIndexedModList().get("jafs");
         jafs = mod == null ? null : mod.getVersion();
         if (jafs != null && !SurvivalLayout.knownFoodReservation(jafs)) {
@@ -63,7 +64,7 @@ public final class ProviderOverlay {
     }
 
     // A GUI toggle never resets replay protection. A new player, world or connection always does.
-    private Object session() {
+    Object session() {
         if (sessionPlayer != mc.player || world != mc.world || connection != mc.getConnection()) {
             sessionPlayer = mc.player;
             world = mc.world;
@@ -165,7 +166,7 @@ public final class ProviderOverlay {
             int height = stack.height(row.entry.id);
             if (height == SurvivalLayout.NONE || row.opacity <= 0) return;
             MeterDrawing.draw(row.entry, row.reading, layout.presentation.get(row.entry.id),
-                    center, base - height, scale, row.opacity, row.highlight);
+                    center, base - height, scale, row.opacity, row.highlight, row.effects);
         });
         stack = null;
     }

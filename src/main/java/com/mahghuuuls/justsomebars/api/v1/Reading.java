@@ -14,7 +14,32 @@ public final class Reading {
     public final double low;
     public final double high;
 
+    /** NaN means no marker. Only finite thresholds inside the current display range are retained. */
+    public final double threshold;
+    public final int markerRgb;
+    public final boolean recommendTrail;
+
+    /** Replace the optional marker. A fresh unmarked reading withdraws it. */
+    public Reading withThreshold(double position, int rgb) {
+        if (range == Range.NONE) return this;
+        return new Reading(state, value, range, low, high, position, rgb, recommendTrail);
+    }
+
+    /** Opt a loss-bearing pool into damage trails. Repeat on each applicable snapshot. */
+    public Reading withDamageTrail() {
+        if (range == Range.NONE) return this;
+        return new Reading(state, value, range, low, high, threshold, markerRgb, true);
+    }
+
     private Reading(State state, double value, Range range, double low, double high) {
+        this(state, value, range, low, high, Double.NaN, 0xffffff, false);
+    }
+
+    private Reading(State state, double value, Range range, double low, double high,
+                    double position, int rgb, boolean trail) {
+        threshold = position >= low && position <= high ? position : Double.NaN;
+        markerRgb = rgb & 0xffffff;
+        recommendTrail = trail;
         if (!Double.isFinite(value) || !Double.isFinite(low) || !Double.isFinite(high)
                 || (range != Range.NONE && (!(low < high) || !Double.isFinite(high - low)))) {
             throw new IllegalArgumentException("Expected finite value and increasing finite bounds");

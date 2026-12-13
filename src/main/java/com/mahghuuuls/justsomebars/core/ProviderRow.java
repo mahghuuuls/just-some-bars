@@ -7,18 +7,20 @@ public final class ProviderRow {
     public final Entry entry;
     public final Reading reading;
 
+    public final MeterEffects.Frame effects;
     public final float opacity;
     public final float highlight;
 
-    ProviderRow(Entry entry, Reading reading) {
-        this(entry, reading, 1, 0);
+    ProviderRow(Entry entry, Reading reading, MeterEffects.Frame effects) {
+        this(entry, reading, effects, 1, 0);
     }
 
     ProviderRow withEffect(float opacity, float highlight) {
-        return opacity == 1 && highlight == 0 ? this : new ProviderRow(entry, reading, opacity, highlight);
+        return opacity == 1 && highlight == 0 ? this : new ProviderRow(entry, reading, effects, opacity, highlight);
     }
 
-    private ProviderRow(Entry entry, Reading reading, float opacity, float highlight) {
+    private ProviderRow(Entry entry, Reading reading, MeterEffects.Frame effects, float opacity, float highlight) {
+        this.effects = effects;
         this.opacity = opacity;
         this.highlight = highlight;
         this.entry = entry;

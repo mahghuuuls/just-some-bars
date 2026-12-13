@@ -5,6 +5,8 @@ import com.mahghuuuls.justsomebars.api.v1.Entry.Mode;
 import com.mahghuuuls.justsomebars.api.v1.Entry.Side;
 import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.core.MeterPlan;
+import com.mahghuuuls.justsomebars.core.MeterEffects.Frame;
+import com.mahghuuuls.justsomebars.core.LabelFormat;
 import com.mahghuuuls.justsomebars.core.Presentation.Spec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -21,6 +23,10 @@ public final class MeterDrawing {
     private static final String ICONS = "minecraft:textures/gui/icons.png";
     public static final Entry HEALTH = new Entry("justsomebars:health", "Health", ICONS,
             EnumSet.allOf(Mode.class), Mode.INSIDE, Side.LEFT, 0, 0xff3840, 10);
+    public static final Entry BONUS = new Entry("justsomebars:absorption", "Absorption", ICONS,
+            EnumSet.of(Mode.INSIDE), Mode.INSIDE, Side.LEFT, 0, 0xffc72a, 0);
+    private static final Entry BADGE = new Entry(BONUS.id, BONUS.label, ICONS,
+            EnumSet.of(Mode.VALUE), Mode.VALUE, Side.LEFT, 0, BONUS.rgb, 0);
     public static final Entry FOOD = new Entry("justsomebars:hunger", "Hunger", ICONS,
             EnumSet.allOf(Mode.class), Mode.BAR, Side.RIGHT, 0, 0xee9735, 10);
     public static final Entry AIR = new Entry("justsomebars:air", "Air", ICONS,
@@ -50,7 +56,8 @@ public final class MeterDrawing {
             if (plan != null && settings == spec && guiScale == scale && space == available
                     && font == renderer && unicode == renderer.getUnicodeFlag() && last.range == r.range
                     && last.value == r.value && last.low == r.low && last.high == r.high) return plan;
-            plan = new MeterPlan(entry, r, settings, scale, available, renderer.FONT_HEIGHT, renderer::getStringWidth);
+            plan = new MeterPlan(entry, r, settings, scale, available, renderer.FONT_HEIGHT, renderer::getStringWidth,
+                    entry == BONUS || entry == BADGE);
             last = r;
             spec = settings;
             guiScale = scale;
@@ -68,6 +75,11 @@ public final class MeterDrawing {
 
     public static void draw(Entry entry, Reading reading, Spec spec, int center, int bottom,
                             int scale, float opacity, float highlight) {
+        draw(entry, reading, spec, center, bottom, scale, opacity, highlight, Frame.NONE);
+    }
+
+    public static void draw(Entry entry, Reading reading, Spec spec, int center, int bottom,
+                            int scale, float opacity, float highlight, Frame effects) {
         Minecraft mc = Minecraft.getMinecraft();
         MeterPlan plan = measure(entry, reading, spec, scale, center);
         boolean left = entry.side == Side.LEFT;
@@ -85,7 +97,7 @@ public final class MeterDrawing {
                 int background = entry == HEALTH ? 0xff401e23 : entry == FOOD ? 0xff402616
                         : entry == AIR ? 0xff133249 : 0xff192135;
                 ClassicMeter.draw(x, top, plan.width, plan.height, plan.fill, entry.rgb,
-                        background, plan.segments, opacity);
+                        background, plan.segments, opacity, effects);
             }
             if (highlight > 0) {
                 int alpha = Math.round(highlight * 170);
@@ -98,11 +110,40 @@ public final class MeterDrawing {
         });
     }
 
+    public static void beside(MeterPlan health, Reading bonus, Spec spec, int center, int bottom, int scale) {
+        int edge = center - health.outerWidth - 3;
+        MeterPlan badge = measure(BADGE, bonus, spec, scale, Math.max(0, edge));
+        int y = bottom - (health.height + badge.labelHeight) / 2;
+        Minecraft mc = Minecraft.getMinecraft();
+        HudDrawing.withState(() -> {
+            int left = edge - badge.labelWidth;
+            if (badge.iconSize > 0) {
+                mc.getTextureManager().bindTexture(CACHE.get(BADGE).icon);
+                drawIcon(BADGE, left - badge.iconSize - 2, bottom - (health.height + badge.iconSize) / 2,
+                        badge.iconSize);
+            }
+            HudDrawing.drawValue(mc.fontRenderer, badge.text, left, y, badge.labelWidth, badge.labelHeight,
+                    scale, badge.rawWidth, 1, badge.scale);
+        });
+    }
+
+    public static void strip(MeterPlan health, Reading bonus, Frame effects, int center, int bottom) {
+        int x = center - health.width + 2;
+        int width = health.width - 4;
+        int fill = (int) Math.round(width * LabelFormat.fraction(bonus));
+        int y = bottom - health.height + 1;
+        HudDrawing.withState(() -> {
+            if (fill > 0) Gui.drawRect(x, y, x + fill, y + 2, 0xff000000 | BONUS.rgb);
+            ClassicMeter.trail(x, y, width, 2, fill, effects, 1);
+        });
+    }
+
     private static void drawIcon(Entry entry, int x, int y, int size) {
-        if (entry == HEALTH || entry == FOOD || entry == AIR) {
-            int v = entry == HEALTH ? 0 : entry == FOOD ? 27 : 18;
+        boolean gold = entry == BONUS || entry == BADGE;
+        if (gold || entry == HEALTH || entry == FOOD || entry == AIR) {
+            int v = gold || entry == HEALTH ? 0 : entry == FOOD ? 27 : 18;
             Gui.drawScaledCustomSizeModalRect(x, y, 16, v, 9, 9, size, size, 256, 256);
-            if (entry != AIR) Gui.drawScaledCustomSizeModalRect(x, y, 52, v, 9, 9, size, size, 256, 256);
+            if (entry != AIR) Gui.drawScaledCustomSizeModalRect(x, y, gold ? 160 : 52, v, 9, 9, size, size, 256, 256);
         } else {
             Gui.drawScaledCustomSizeModalRect(x, y, 0, 0, 9, 9, size, size, 9, 9);
         }
