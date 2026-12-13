@@ -2,6 +2,7 @@ package com.mahghuuuls.justsomebars.client.render;
 
 import com.mahghuuuls.justsomebars.Tags;
 import com.mahghuuuls.justsomebars.core.DefenseFrame;
+import com.mahghuuuls.justsomebars.core.RatingSlot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
@@ -15,23 +16,34 @@ public final class DefensiveRow {
     private static final ResourceLocation SHIELD =
             new ResourceLocation(Tags.MOD_ID, "textures/gui/hud/icons/magic_shielding.png");
 
-    private DefensiveRow() {}
+    private final RatingSlot armor = new RatingSlot();
+    private final RatingSlot toughness = new RatingSlot();
 
-    public static void draw(DefenseFrame ratings, int left, int top, int scale) {
+    public void clear() {
+        armor.advance(false, 0, 0);
+        toughness.advance(false, 0, 0);
+    }
+
+    public void draw(DefenseFrame ratings, int left, int top, int scale) {
         Minecraft mc = Minecraft.getMinecraft();
         HudDrawing.withState(() -> {
             int x = left;
+            int fixed = mc.fontRenderer.getStringWidth("00") + 14;
+            int armorWidth = 0;
+            int toughnessWidth = 0;
             if (ratings.armor != null) {
                 mc.getTextureManager().bindTexture(ICONS);
                 Gui.drawModalRectWithCustomSizedTexture(x, top, 34, 9, 9, 9, 256, 256);
-                x += drawLabel(mc, DefenseFrame.label(ratings.armor), x, top, scale);
+                armorWidth = drawLabel(mc, DefenseFrame.label(ratings.armor), x, top, scale);
             }
+            x += armor.advance(ratings.fixedArmor, armorWidth, fixed);
             if (ratings.toughness != null) {
                 GlStateManager.color(1, 1, 1, 1);
                 mc.getTextureManager().bindTexture(TOUGHNESS);
                 Gui.drawModalRectWithCustomSizedTexture(x, top, 0, 0, 9, 9, 9, 9);
-                x += drawLabel(mc, DefenseFrame.label(ratings.toughness), x, top, scale);
+                toughnessWidth = drawLabel(mc, DefenseFrame.label(ratings.toughness), x, top, scale);
             }
+            x += toughness.advance(ratings.fixedToughness, toughnessWidth, fixed);
             if (ratings.shielding != null) {
                 GlStateManager.color(1, 1, 1, 1);
                 mc.getTextureManager().bindTexture(SHIELD);

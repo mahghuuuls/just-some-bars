@@ -2,6 +2,7 @@ package com.mahghuuuls.justsomebars.core;
 
 import com.mahghuuuls.justsomebars.api.v1.Entry;
 import com.mahghuuuls.justsomebars.api.v1.Hud;
+import com.mahghuuuls.justsomebars.api.v1.FoodClaim;
 import com.mahghuuuls.justsomebars.api.v1.Feedback;
 import com.mahghuuuls.justsomebars.core.FeedbackPolicy.Preset;
 import java.util.function.LongSupplier;
@@ -32,6 +33,7 @@ public final class ProviderRegistry extends Hud {
     private final Function<String, Double> attributes;
     private final BiConsumer<String, Throwable> report;
     private boolean capturing;
+    private FoodClaim food;
     private final Supplier<Object> session;
     private final LongSupplier clock;
     private Preset preset = Preset.NORMAL;
@@ -66,6 +68,20 @@ public final class ProviderRegistry extends Hud {
 
     public void start() {
         install();
+    }
+
+    public boolean foodClaimed() { return food != null; }
+
+    @Override protected FoodClaim acquireFood(String source) {
+        if (Thread.currentThread() != client || food != null) return FoodClaim.REJECTED;
+        food = new FoodClaim() {
+            public boolean active() { return Thread.currentThread() == client && food == this; }
+            public void close() {
+                if (Thread.currentThread() != client) throw new IllegalStateException("Release on client thread");
+                if (food == this) food = null;
+            }
+        };
+        return food;
     }
 
     @Override protected Double attributeValue(String name) {
@@ -121,6 +137,13 @@ public final class ProviderRegistry extends Hud {
     Reading snapshot(String id) {
         Slot slot = slots.get(id);
         return slot != null && slot.row != null && current.getAsBoolean() ? slot.row.reading : null;
+    }
+
+    /** Layout consumes only the already sampled rows, in stable order. */
+    public void place(SurvivalLayout.Stack stack) {
+        for (Slot slot : frame) {
+            if (slot.display() == Registration.Display.BARS) stack.place(slot.row);
+        }
     }
 
     public void draw(java.util.function.Consumer<ProviderRow> render) {

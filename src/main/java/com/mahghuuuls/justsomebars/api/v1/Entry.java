@@ -22,6 +22,8 @@ public final class Entry {
     public final int segments;
     /** Recommend temporary hiding at a true maximum, retaining display ownership. */
     public final boolean hideWhenFull;
+    /** Automatic spacing recommendation, only while available and temporarily invisible. */
+    public final boolean reserveWhenHidden;
 
     public Entry(String id, String label, String icon, Set<Mode> modes, Mode preferred,
                  Side side, int order, int rgb, int segments) {
@@ -30,6 +32,12 @@ public final class Entry {
 
     public Entry(String id, String label, String icon, Set<Mode> modes, Mode preferred,
                  Side side, int order, int rgb, int segments, boolean hideWhenFull) {
+        this(id, label, icon, modes, preferred, side, order, rgb, segments, hideWhenFull, true);
+    }
+
+    public Entry(String id, String label, String icon, Set<Mode> modes, Mode preferred,
+                 Side side, int order, int rgb, int segments, boolean hideWhenFull, boolean reserveWhenHidden) {
+        this.reserveWhenHidden = reserveWhenHidden;
         this.hideWhenFull = hideWhenFull;
         this.id = id;
         this.label = label;

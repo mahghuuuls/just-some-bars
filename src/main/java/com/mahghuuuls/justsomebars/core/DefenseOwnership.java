@@ -37,8 +37,16 @@ public final class DefenseOwnership {
     }
 
     public DefenseFrame project(DefenseFrame raw) {
+        return owned(raw).visible(false, false);
+    }
+
+    public DefenseFrame project(DefenseFrame raw, SurvivalLayout layout) {
+        return owned(raw).placed(layout);
+    }
+
+    private DefenseFrame owned(DefenseFrame raw) {
         if (this == NATIVE) return DefenseFrame.EMPTY;
         return new DefenseFrame(replaceArmor ? raw.armor : null, raw.toughness,
-                drawShield ? raw.shielding : null).visible(false, false);
+                drawShield ? raw.shielding : null);
     }
 }

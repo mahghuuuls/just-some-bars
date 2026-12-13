@@ -35,6 +35,22 @@ public final class ClassicHealthBar {
         });
     }
 
+    /** Mirror the vanilla icon to the outside edge of the right column. */
+    public static void drawSurvival(int x, int top, boolean air, int value) {
+        HudDrawing.withState(() -> {
+            Minecraft.getMinecraft().getTextureManager().bindTexture(ICONS);
+            if (air) {
+                Gui.drawModalRectWithCustomSizedTexture(x + 82, top + 2, 16, 18, 9, 9, 256, 256);
+            } else {
+                Gui.drawModalRectWithCustomSizedTexture(x + 82, top + 2, 16, 27, 9, 9, 256, 256);
+                Gui.drawModalRectWithCustomSizedTexture(x + 82, top + 2, 52, 27, 9, 9, 256, 256);
+            }
+            int pixels = Math.round((WIDTH - 4) * value / (air ? 300F : 20F));
+            drawMeter(x, top, WIDTH, pixels, air ? 0x59d6f4 : 0xee9735,
+                    air ? 0xff133249 : 0xff402616, 0, 1);
+        });
+    }
+
     static void drawMeter(int x, int top, int width, int pixels, int rgb, int background, int segments, float opacity) {
         background = (background & 0xffffff) | (Math.round(255 * opacity) << 24);
         TextureManager textures = Minecraft.getMinecraft().getTextureManager();

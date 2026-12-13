@@ -5,6 +5,7 @@ import com.mahghuuuls.justsomebars.client.integration.PotionCoreOverlay;
 import com.mahghuuuls.justsomebars.core.DefenseOwnership;
 import com.mahghuuuls.justsomebars.client.render.DefensiveRow;
 import com.mahghuuuls.justsomebars.core.DefenseFrame;
+import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraftforge.client.GuiIngameForge;
@@ -18,6 +19,15 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.ARMOR;
 
 public final class DefenseOverlay {
+    private final SurvivalLayout layout;
+    private final DefensiveRow row = new DefensiveRow();
+
+    DefenseOverlay(SurvivalLayout layout) {
+        this.layout = layout;
+        ((net.minecraft.client.resources.IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager())
+                .registerReloadListener(manager -> row.clear());
+    }
+
     private boolean showArmor;
     private boolean showToughness;
     private boolean drawFailed;
@@ -78,7 +88,8 @@ public final class DefenseOverlay {
         DefenseOwnership choice = DefenseOwnership.resolve(!originalArmor && (!armor || raw.armor != null),
                 raw.toughness != null, shield, potionCore.present, potionCore.verified, raw.shielding != null);
         PotionCoreOverlay.begin(choice);
-        ratings = choice.project(raw);
+        ratings = choice.project(raw, layout);
+        if (ratings.isEmpty()) row.clear();
     }
 
     private void reserve(RenderGameOverlayEvent event, boolean nativePass) {
@@ -105,7 +116,7 @@ public final class DefenseOverlay {
         if (!reserved) return;
         reserved = false;
         try {
-            DefensiveRow.draw(ratings, event.getResolution().getScaledWidth() / 2 - 91,
+            row.draw(ratings, event.getResolution().getScaledWidth() / 2 - 91,
                     top, event.getResolution().getScaleFactor());
         } catch (RuntimeException failure) {
             restoreNative(failure);

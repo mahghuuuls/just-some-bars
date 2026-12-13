@@ -42,6 +42,16 @@ public abstract class Hud {
         });
     }
 
+    /** Optional, client-thread food handoff. Hold the claim while replacing vanilla food.
+     * This never registers a second food display or edits a player preference. */
+    public static FoodClaim claimFood(int generation, String source) {
+        if (generation != JustSomeBars.generation() || active == null || source == null
+                || source.trim().isEmpty()) return FoodClaim.REJECTED;
+        return active.acquireFood(source);
+    }
+
+    protected FoodClaim acquireFood(String source) { return FoodClaim.REJECTED; }
+
     protected abstract Double attributeValue(String name);
     protected abstract Registration accept(String source, Entry entry, Supplier<Reading> reader);
 

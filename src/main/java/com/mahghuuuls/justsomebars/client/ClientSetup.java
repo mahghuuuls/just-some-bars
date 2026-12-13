@@ -1,6 +1,7 @@
 package com.mahghuuuls.justsomebars.client;
 
 import com.mahghuuuls.justsomebars.core.HealthFrame;
+import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
@@ -10,14 +11,16 @@ import net.minecraftforge.fml.relauncher.FMLLaunchHandler;
 import org.lwjgl.input.Keyboard;
 
 public final class ClientSetup {
+    static final SurvivalLayout LAYOUT = new SurvivalLayout();
+
     private ClientSetup() {}
 
     public static void initialize() {
         HealthOverlay overlay = new HealthOverlay();
-        DefenseOverlay defense = new DefenseOverlay();
+        DefenseOverlay defense = new DefenseOverlay(LAYOUT);
         MinecraftForge.EVENT_BUS.register(overlay);
         MinecraftForge.EVENT_BUS.register(defense);
-        MinecraftForge.EVENT_BUS.register(new ProviderOverlay());
+        MinecraftForge.EVENT_BUS.register(new ProviderOverlay(LAYOUT));
         if (FMLLaunchHandler.isDeobfuscatedEnvironment()) {
             MinecraftForge.EVENT_BUS.register(new DevelopmentSelector(overlay, defense));
         }

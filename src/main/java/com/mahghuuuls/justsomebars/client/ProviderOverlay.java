@@ -1,6 +1,11 @@
 package com.mahghuuuls.justsomebars.client;
 
 import com.mahghuuuls.justsomebars.api.v1.Entry;
+import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
+import com.mahghuuuls.justsomebars.client.render.ClassicHealthBar;
+import com.mahghuuuls.justsomebars.core.SurvivalLayout;
+import com.mahghuuuls.justsomebars.core.SurvivalMeter;
+import net.minecraft.block.material.Material;
 import com.mahghuuuls.justsomebars.client.render.ProviderDrawing;
 import com.mahghuuuls.justsomebars.core.ProviderRegistry;
 import com.mahghuuuls.justsomebars.core.ProviderRow;
@@ -13,12 +18,16 @@ import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraftforge.client.GuiIngameForge;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.fml.common.Loader;
+import net.minecraftforge.fml.common.ModContainer;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.apache.logging.log4j.LogManager;
 
 import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.ALL;
+import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.FOOD;
+import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.AIR;
 
 public final class ProviderOverlay {
     private final Minecraft mc = Minecraft.getMinecraft();
@@ -31,7 +40,25 @@ public final class ProviderOverlay {
     private NetHandlerPlayClient connection;
     private EntityPlayerSP player;
 
-    ProviderOverlay() {
+    private final SurvivalLayout layout;
+    private final String jafs;
+    private SurvivalLayout.Stack stack;
+    private boolean underwater;
+    private final SurvivalMeter food = meter("hunger");
+    private final SurvivalMeter air = meter("air");
+
+    private static SurvivalMeter meter(String name) {
+        return new SurvivalMeter(failure -> LogManager.getLogger("justsomebars")
+                .error("Restoring native " + name + " after HUD failure", failure));
+    }
+
+    ProviderOverlay(SurvivalLayout layout) {
+        this.layout = layout;
+        ModContainer mod = Loader.instance().getIndexedModList().get("jafs");
+        jafs = mod == null ? null : mod.getVersion();
+        if (jafs != null && !SurvivalLayout.knownFoodReservation(jafs)) {
+            LogManager.getLogger("justsomebars").warn("Untested JAFS version {}. Keeping food handoff.", jafs);
+        }
         registry.start();
         ((IReloadableResourceManager) mc.getResourceManager())
                 .registerReloadListener(manager -> ProviderDrawing.invalidate());
@@ -70,22 +97,75 @@ public final class ProviderOverlay {
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public void before(RenderGameOverlayEvent.Pre event) {
-        if (event.getType() != ALL) return;
-        player = event.isCanceled() ? null : mc.player;
-        registry.capture();
+        if (event.getType() == ALL) {
+            player = event.isCanceled() ? null : mc.player;
+            stack = null;
+            registry.capture();
+            if (current()) {
+                underwater = false;
+                Integer breath = air.read(() -> {
+                    int value = player.getAir();
+                    underwater = value >= 300 && player.isInsideOfMaterial(Material.WATER);
+                    return value;
+                });
+                stack = layout.begin(GuiIngameForge.right_height, jafs, registry.foodClaimed(),
+                        food.read(() -> player.getFoodStats().getFoodLevel()), breath);
+            }
+            return;
+        }
+        if (stack == null || !current()) return;
+        if (event.getType() == FOOD) {
+            stack.foodPass(event.isCanceled(), GuiIngameForge.right_height);
+            if (stack.foodOwner != Display.ORIGINAL) event.setCanceled(true);
+        } else if (event.getType() == AIR) {
+            reserve(!event.isCanceled());
+            if (stack.suppressAir(underwater)) {
+                event.setCanceled(true);
+            }
+        } else if (event instanceof RenderGameOverlayEvent.Chat) {
+            reserve(false);
+            if (!event.isCanceled()) clearChat((RenderGameOverlayEvent.Chat) event);
+        }
+    }
+
+    private void reserve(boolean airPass) {
+        if (!stack.start(GuiIngameForge.left_height, GuiIngameForge.right_height)) return;
+        registry.place(stack);
+        if (airPass) stack.airPass();
+        GuiIngameForge.left_height = stack.leftHeight();
+        GuiIngameForge.right_height = stack.rightHeight();
+    }
+
+    private void clearChat(RenderGameOverlayEvent.Chat chat) {
+        // Preserve focused chat's native hit targets and any higher placement by another listener.
+        if (mc.ingameGUI.getChatGUI().getChatOpen()) return;
+        int clearance = Math.max(GuiIngameForge.left_height, GuiIngameForge.right_height);
+        chat.setPosY(Math.min(chat.getPosY(), chat.getResolution().getScaledHeight() - clearance));
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void after(RenderGameOverlayEvent.Post event) {
-        if (event.getType() == ALL) registry.draw(row -> draw(row, event.getResolution()));
-    }
-
-    private void draw(ProviderRow row, ScaledResolution resolution) {
-        boolean left = row.entry.side == Entry.Side.LEFT;
-        int x = resolution.getScaledWidth() / 2 - (left ? 91 : 0);
-        int top = resolution.getScaledHeight() - (left ? GuiIngameForge.left_height : GuiIngameForge.right_height) - 3;
-        if (row.opacity > 0) ProviderDrawing.draw(row, x, top, resolution.getScaleFactor());
-        if (left) GuiIngameForge.left_height += 13;
-        else GuiIngameForge.right_height += 13;
+        if (event.getType() != ALL) return;
+        if (stack == null || !current()) {
+            registry.clearFrame();
+            return;
+        }
+        reserve(false);
+        ScaledResolution resolution = event.getResolution();
+        int center = resolution.getScaledWidth() / 2;
+        int base = resolution.getScaledHeight() - 3;
+        if (stack.foodHeight() != SurvivalLayout.NONE) {
+            food.draw(() -> ClassicHealthBar.drawSurvival(center, base - stack.foodHeight(), false, stack.food));
+        }
+        if (stack.airHeight() != SurvivalLayout.NONE) {
+            air.draw(() -> ClassicHealthBar.drawSurvival(center, base - stack.airHeight(), true, stack.breath));
+        }
+        registry.draw(row -> {
+            int height = stack.height(row.entry.id);
+            if (height == SurvivalLayout.NONE || row.opacity <= 0) return;
+            int x = center - (row.entry.side == Entry.Side.LEFT ? 91 : 0);
+            ProviderDrawing.draw(row, x, base - height, resolution.getScaleFactor());
+        });
+        stack = null;
     }
 }
