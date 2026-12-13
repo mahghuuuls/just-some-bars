@@ -8,7 +8,20 @@ public final class ProviderRow {
     public final Reading reading;
     public final Entry.Mode mode;
 
+    public final float opacity;
+    public final float highlight;
+
     ProviderRow(Entry entry, Reading reading) {
+        this(entry, reading, 1, 0);
+    }
+
+    ProviderRow withEffect(float opacity, float highlight) {
+        return opacity == 1 && highlight == 0 ? this : new ProviderRow(entry, reading, opacity, highlight);
+    }
+
+    private ProviderRow(Entry entry, Reading reading, float opacity, float highlight) {
+        this.opacity = opacity;
+        this.highlight = highlight;
         this.entry = entry;
         this.reading = reading;
         mode = reading.range == Reading.Range.NONE ? Entry.Mode.VALUE : entry.preferred;

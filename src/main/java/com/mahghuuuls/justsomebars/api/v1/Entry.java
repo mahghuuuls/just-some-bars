@@ -20,9 +20,17 @@ public final class Entry {
     public final int order;
     public final int rgb;
     public final int segments;
+    /** Recommend temporary hiding at a true maximum, retaining display ownership. */
+    public final boolean hideWhenFull;
 
     public Entry(String id, String label, String icon, Set<Mode> modes, Mode preferred,
                  Side side, int order, int rgb, int segments) {
+        this(id, label, icon, modes, preferred, side, order, rgb, segments, false);
+    }
+
+    public Entry(String id, String label, String icon, Set<Mode> modes, Mode preferred,
+                 Side side, int order, int rgb, int segments, boolean hideWhenFull) {
+        this.hideWhenFull = hideWhenFull;
         this.id = id;
         this.label = label;
         this.icon = icon;

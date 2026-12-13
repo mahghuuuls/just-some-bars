@@ -29,19 +29,20 @@ public final class ClassicHealthBar {
             Gui.drawModalRectWithCustomSizedTexture(left, top + 2, 16, 0, 9, 9, 256, 256);
             Gui.drawModalRectWithCustomSizedTexture(left, top + 2, 52, 0, 9, 9, 256, 256);
 
-            drawMeter(x, top, WIDTH, frame.fillWidth(WIDTH - 4), 0xff3840, 0xff401e23, 0);
+            drawMeter(x, top, WIDTH, frame.fillWidth(WIDTH - 4), 0xff3840, 0xff401e23, 0, 1);
             HudDrawing.drawValue(mc.fontRenderer, Integer.toString(MathHelper.ceil(frame.current)),
                     x, top, WIDTH, HEIGHT, guiScale);
         });
     }
 
-    static void drawMeter(int x, int top, int width, int pixels, int rgb, int background, int segments) {
+    static void drawMeter(int x, int top, int width, int pixels, int rgb, int background, int segments, float opacity) {
+        background = (background & 0xffffff) | (Math.round(255 * opacity) << 24);
         TextureManager textures = Minecraft.getMinecraft().getTextureManager();
         Gui.drawRect(x + 2, top + 2, x + width - 2, top + HEIGHT - 2, background);
         GlStateManager.enableBlend();
         if (pixels > 0) {
             textures.bindTexture(FILL);
-            GlStateManager.color(((rgb >> 16) & 255) / 255F, ((rgb >> 8) & 255) / 255F, (rgb & 255) / 255F, 1);
+            GlStateManager.color(((rgb >> 16) & 255) / 255F, ((rgb >> 8) & 255) / 255F, (rgb & 255) / 255F, opacity);
             Gui.drawScaledCustomSizeModalRect(x + 2, top + 2, 0, 0, 16, 8, pixels, 8, 16, 8);
         }
         for (int i = 1; i < segments; i++) {
@@ -49,7 +50,7 @@ public final class ClassicHealthBar {
             Gui.drawRect(divider, top + 2, divider + 1, top + HEIGHT - 2, background);
         }
         GlStateManager.enableBlend();
-        GlStateManager.color(1, 1, 1, 1);
+        GlStateManager.color(1, 1, 1, opacity);
         textures.bindTexture(FRAME);
         drawFrame(x, top, width);
     }

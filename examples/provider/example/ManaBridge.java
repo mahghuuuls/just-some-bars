@@ -9,6 +9,7 @@ import com.mahghuuuls.justsomebars.api.v1.Registration;
 import java.util.EnumSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.function.LongPredicate;
 
 /** Install from client post-init. Keep this outer class loadable without JSB. */
 public final class ManaBridge implements AutoCloseable {
@@ -23,6 +24,8 @@ public final class ManaBridge implements AutoCloseable {
     }
 
     private BooleanSupplier nativeDraw = () -> true;
+    private static final LongPredicate IGNORE = sequence -> false;
+    private Supplier<LongPredicate> feedback = () -> IGNORE;
     private Runnable release = () -> {};
 
     public boolean connect(boolean loaded, Supplier<Mana> snapshot, String icon) {
@@ -39,8 +42,14 @@ public final class ManaBridge implements AutoCloseable {
         return nativeDraw.getAsBoolean();
     }
 
+    /** Keep this callback with the original synchronized profile, never with a delayed packet alone. */
+    public LongPredicate bindShortages() {
+        return feedback.get();
+    }
+
     @Override public void close() {
         release.run();
+        feedback = () -> IGNORE;
         release = () -> {};
         nativeDraw = () -> true;
     }
@@ -53,8 +62,7 @@ public final class ManaBridge implements AutoCloseable {
 
     private static final class V1 {
         static boolean attach(ManaBridge bridge, Supplier<Mana> snapshot, String icon) {
-            Entry mana = new Entry("jawms:mana", "Mana", icon, EnumSet.allOf(Entry.Mode.class),
-                    Entry.Mode.INSIDE, Entry.Side.RIGHT, 20, 0x4385ed, 10);
+            Entry mana = definition(icon);
             Registration handle = Hud.register(1, "jawms", mana, () -> {
                 Mana value = snapshot.get();
                 return value == null ? Reading.PENDING : Reading.resource(value.current, value.maximum);
@@ -62,7 +70,29 @@ public final class ManaBridge implements AutoCloseable {
             if (handle.result() != Registration.Result.ACCEPTED) return false;
             bridge.nativeDraw = () -> handle.display() == Registration.Display.ORIGINAL;
             bridge.release = handle::release;
+            bridge.feedback = () -> {
+                try {
+                    return Signals.bind(handle);
+                } catch (LinkageError olderGenerationOne) {
+                    return IGNORE;
+                }
+            };
             return true;
+        }
+        private static Entry definition(String icon) {
+            try {
+                return new Entry("jawms:mana", "Mana", icon, EnumSet.allOf(Entry.Mode.class),
+                        Entry.Mode.INSIDE, Entry.Side.RIGHT, 20, 0x4385ed, 10, true);
+            } catch (NoSuchMethodError olderGenerationOne) {
+                return new Entry("jawms:mana", "Mana", icon, EnumSet.allOf(Entry.Mode.class),
+                        Entry.Mode.INSIDE, Entry.Side.RIGHT, 20, 0x4385ed, 10);
+            }
+        }
+    }
+
+    private static final class Signals {
+        static LongPredicate bind(Registration registration) {
+            return registration.feedback()::confirmedShortage;
         }
     }
 }

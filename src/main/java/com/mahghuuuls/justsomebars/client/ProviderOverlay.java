@@ -7,6 +7,8 @@ import com.mahghuuuls.justsomebars.core.ProviderRow;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.multiplayer.WorldClient;
+import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.entity.ai.attributes.IAttributeInstance;
 import net.minecraftforge.client.GuiIngameForge;
@@ -21,13 +23,29 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 public final class ProviderOverlay {
     private final Minecraft mc = Minecraft.getMinecraft();
     private final ProviderRegistry registry = new ProviderRegistry(this::current, this::attribute,
-            (message, cause) -> LogManager.getLogger("justsomebars").warn(message, cause));
+            (message, cause) -> LogManager.getLogger("justsomebars").warn(message, cause),
+            this::session, () -> System.nanoTime() / 1_000_000L);
+    private Object token;
+    private EntityPlayerSP sessionPlayer;
+    private WorldClient world;
+    private NetHandlerPlayClient connection;
     private EntityPlayerSP player;
 
     ProviderOverlay() {
         registry.start();
         ((IReloadableResourceManager) mc.getResourceManager())
                 .registerReloadListener(manager -> ProviderDrawing.invalidate());
+    }
+
+    // A GUI toggle never resets replay protection. A new player, world or connection always does.
+    private Object session() {
+        if (sessionPlayer != mc.player || world != mc.world || connection != mc.getConnection()) {
+            sessionPlayer = mc.player;
+            world = mc.world;
+            connection = mc.getConnection();
+            token = sessionPlayer == null || world == null || connection == null ? null : new Object();
+        }
+        return token;
     }
 
     private boolean current() {
@@ -43,6 +61,7 @@ public final class ProviderOverlay {
 
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
+        session();
         if (player != null && !current()) {
             player = null;
             registry.clearFrame();
@@ -65,7 +84,7 @@ public final class ProviderOverlay {
         boolean left = row.entry.side == Entry.Side.LEFT;
         int x = resolution.getScaledWidth() / 2 - (left ? 91 : 0);
         int top = resolution.getScaledHeight() - (left ? GuiIngameForge.left_height : GuiIngameForge.right_height) - 3;
-        ProviderDrawing.draw(row, x, top, resolution.getScaleFactor());
+        if (row.opacity > 0) ProviderDrawing.draw(row, x, top, resolution.getScaleFactor());
         if (left) GuiIngameForge.left_height += 13;
         else GuiIngameForge.right_height += 13;
     }

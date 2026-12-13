@@ -2,6 +2,9 @@ package com.mahghuuuls.justsomebars.core;
 
 import com.mahghuuuls.justsomebars.api.v1.Entry;
 import com.mahghuuuls.justsomebars.api.v1.Hud;
+import com.mahghuuuls.justsomebars.api.v1.Feedback;
+import com.mahghuuuls.justsomebars.core.FeedbackPolicy.Preset;
+import java.util.function.LongSupplier;
 import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.api.v1.Registration;
 
@@ -29,12 +32,36 @@ public final class ProviderRegistry extends Hud {
     private final Function<String, Double> attributes;
     private final BiConsumer<String, Throwable> report;
     private boolean capturing;
+    private final Supplier<Object> session;
+    private final LongSupplier clock;
+    private Preset preset = Preset.NORMAL;
+    private final Map<String, FeedbackPolicy> policies = new HashMap<>();
 
     public ProviderRegistry(BooleanSupplier current, Function<String, Double> attributes,
                             BiConsumer<String, Throwable> report) {
+        this(current, attributes, report, () -> current.getAsBoolean() ? current : null,
+                () -> System.nanoTime() / 1_000_000L);
+    }
+
+    public ProviderRegistry(BooleanSupplier current, Function<String, Double> attributes,
+                            BiConsumer<String, Throwable> report, Supplier<Object> session, LongSupplier clock) {
+        this.session = session;
+        this.clock = clock;
         this.current = current;
         this.attributes = attributes;
         this.report = report;
+    }
+
+    public void preset(Preset value) {
+        preset = Objects.requireNonNull(value);
+        if (value == Preset.OFF) slots.values().forEach(slot -> slot.timeline.cancelVisuals());
+    }
+
+    public void configure(String id, FeedbackPolicy policy) {
+        if (policy == null) policies.remove(id);
+        else policies.put(id, policy);
+        Slot slot = slots.get(id);
+        if (slot != null) slot.timeline.cancelVisuals();
     }
 
     public void start() {
@@ -85,7 +112,9 @@ public final class ProviderRegistry extends Hud {
                     .thenComparing(slot -> slot.entry.id));
         }
         frame = ordered;
-        for (Slot slot : frame) slot.sample();
+        Object identity = session.get();
+        long now = clock.getAsLong();
+        for (Slot slot : frame) slot.sample(identity, now);
     }
 
     /** Null means no snapshot for this session, including a failed reader. */
@@ -116,6 +145,9 @@ public final class ProviderRegistry extends Hud {
         final Entry entry;
         final Supplier<Reading> reader;
         ProviderRow row;
+        Display owner = Display.ORIGINAL;
+        Object identity;
+        FeedbackTimeline timeline = new FeedbackTimeline();
         boolean released;
         boolean disabled;
         boolean reported;
@@ -126,11 +158,46 @@ public final class ProviderRegistry extends Hud {
             this.reader = reader;
         }
 
-        void sample() {
+        FeedbackPolicy policy() {
+            return policies.getOrDefault(entry.id,
+                    entry.hideWhenFull ? FeedbackPolicy.HIDE_FULL : FeedbackPolicy.DEFAULT);
+        }
+
+        void bind(Object token) {
+            if (identity == token) return;
+            identity = token;
+            timeline = new FeedbackTimeline();
+        }
+
+        @Override public Feedback feedback() {
+            if (Thread.currentThread() != client || released || disabled) return Feedback.NONE;
+            Object token = session.get();
+            if (token == null) return Feedback.NONE;
+            bind(token);
+            return new Feedback() {
+                private boolean valid() {
+                    return Thread.currentThread() == client && !released && !disabled
+                            && identity == token && session.get() == token;
+                }
+
+                @Override public boolean confirmedShortage(long sequence) {
+                    return valid() && timeline.confirm(sequence, clock.getAsLong(), policy(), preset);
+                }
+
+                @Override public boolean request(Effect effect) {
+                    return valid() && timeline.request(effect, clock.getAsLong(), policy(), preset);
+                }
+            };
+        }
+
+        void sample(Object token, long now) {
             if (disabled) return;
             try {
+                bind(token);
+                FeedbackPolicy settings = policy();
+                owner = settings.owner;
                 Reading reading = Objects.requireNonNull(reader.get(), "null HUD reading");
-                row = new ProviderRow(entry, reading);
+                row = timeline.project(new ProviderRow(entry, reading), now, settings, preset);
             } catch (RuntimeException | LinkageError failure) {
                 fail("reading", failure);
             }
@@ -138,6 +205,7 @@ public final class ProviderRegistry extends Hud {
 
         void fail(String operation, Throwable failure) {
             row = null;
+            timeline.cancelVisuals();
             if (!reported || disabled) report.accept("Failed " + operation + " " + entry.id + " from " + source, failure);
             reported = true;
         }
@@ -147,7 +215,7 @@ public final class ProviderRegistry extends Hud {
         @Override public Display display() {
             return Thread.currentThread() == client && row != null
                     && row.reading.state == Reading.State.AVAILABLE && current.getAsBoolean()
-                    ? Display.BARS : Display.ORIGINAL;
+                    ? owner : Display.ORIGINAL;
         }
 
         @Override public void release() {

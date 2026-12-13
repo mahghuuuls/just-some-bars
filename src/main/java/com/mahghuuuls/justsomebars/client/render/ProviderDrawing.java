@@ -50,6 +50,7 @@ public final class ProviderDrawing {
         Presentation view = CACHE.computeIfAbsent(row.entry, Presentation::new);
         HudDrawing.withState(() -> {
             if (row.entry.icon != null) {
+                net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, row.opacity);
                 mc.getTextureManager().bindTexture(view.icon);
                 Gui.drawModalRectWithCustomSizedTexture(left, top + 2, 0, 0, 9, 9, 9, 9);
             }
@@ -63,12 +64,16 @@ public final class ProviderDrawing {
             if (row.mode != Mode.VALUE) {
                 int segments = row.mode == Mode.SEGMENTED ? row.entry.segments : 0;
                 int pixels = (int) Math.round((width - 4) * row.fraction());
-                ClassicHealthBar.drawMeter(x, top, width, pixels, row.entry.rgb, 0xff192135, segments);
+                ClassicHealthBar.drawMeter(x, top, width, pixels, row.entry.rgb, 0xff192135, segments, row.opacity);
+            }
+            if (row.highlight > 0) {
+                int alpha = Math.round(row.highlight * 170);
+                Gui.drawRect(x, top, x + available, top + 12, (alpha << 24) | 0xff3535);
             }
             if (row.mode == Mode.BESIDE) {
-                HudDrawing.drawValue(mc.fontRenderer, view.text, x + width, top, available - width, 12, scale, view.width);
+                HudDrawing.drawValue(mc.fontRenderer, view.text, x + width, top, available - width, 12, scale, view.width, row.opacity);
             } else if (row.mode == Mode.VALUE || row.mode == Mode.INSIDE) {
-                HudDrawing.drawValue(mc.fontRenderer, view.text, x, top, width, 12, scale, view.width);
+                HudDrawing.drawValue(mc.fontRenderer, view.text, x, top, width, 12, scale, view.width, row.opacity);
             }
         });
     }

@@ -47,11 +47,17 @@ final class HudDrawing {
     }
 
     static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight, int guiScale) {
-        drawValue(font, text, x, top, boxWidth, boxHeight, guiScale, font.getStringWidth(text));
+        drawValue(font, text, x, top, boxWidth, boxHeight, guiScale, font.getStringWidth(text), 1);
     }
 
     static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight,
-                          int guiScale, int measuredWidth) {
+                          int guiScale, int measuredWidth, float opacity) {
+        // FontRenderer treats near-zero alpha as an unspecified (opaque) color.
+        int alpha = Math.round(opacity * 255);
+        if (alpha < 4) return;
+        int outline = (alpha << 24) | 0x36151c;
+        int label = (alpha << 24) | 0xffffff;
+        GlStateManager.enableBlend();
         // At 1x a smaller font would drop entire strokes from the bitmap.
         float scale = guiScale == 1 ? 1.0F : LABEL_SCALE;
         float pixels = scale * guiScale;
@@ -64,11 +70,11 @@ final class HudDrawing {
         try {
             GlStateManager.translate(left, y, 0);
             GlStateManager.scale(scale, scale, 1);
-            font.drawString(text, -edge, 0, 0xff36151c, false);
-            font.drawString(text, edge, 0, 0xff36151c, false);
-            font.drawString(text, 0, -edge, 0xff36151c, false);
-            font.drawString(text, 0, edge, 0xff36151c, false);
-            font.drawString(text, 0, 0, 0xffffffff);
+            font.drawString(text, -edge, 0, outline, false);
+            font.drawString(text, edge, 0, outline, false);
+            font.drawString(text, 0, -edge, outline, false);
+            font.drawString(text, 0, edge, outline, false);
+            font.drawString(text, 0, 0, label);
         } finally {
             GlStateManager.popMatrix();
         }
