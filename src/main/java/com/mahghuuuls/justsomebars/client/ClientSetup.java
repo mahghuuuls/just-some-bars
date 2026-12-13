@@ -26,6 +26,8 @@ public final class ClientSetup {
         private final KeyBinding cycle = new KeyBinding("key.jsb.cycleHealth", Keyboard.KEY_NONE, "Just Some Bars");
         private final HealthOverlay overlay;
         private final DefenseOverlay defense;
+        private final KeyBinding nativeRow = new KeyBinding("key.jsb.nativeRow", Keyboard.KEY_NONE, "Just Some Bars");
+        private final KeyBinding shield = new KeyBinding("key.jsb.shield", Keyboard.KEY_NONE, "Just Some Bars");
         private final KeyBinding armor = new KeyBinding("key.jsb.armor", Keyboard.KEY_NONE, "Just Some Bars");
         private final KeyBinding toughness = new KeyBinding("key.jsb.toughness", Keyboard.KEY_NONE, "Just Some Bars");
         private HealthFrame.Owner selected = HealthFrame.Owner.BARS;
@@ -34,6 +36,8 @@ public final class ClientSetup {
             this.overlay = overlay;
             this.defense = defense;
             ClientRegistry.registerKeyBinding(cycle);
+            ClientRegistry.registerKeyBinding(nativeRow);
+            ClientRegistry.registerKeyBinding(shield);
             ClientRegistry.registerKeyBinding(armor);
             ClientRegistry.registerKeyBinding(toughness);
         }
@@ -41,6 +45,8 @@ public final class ClientSetup {
         @SubscribeEvent
         public void onTick(TickEvent.ClientTickEvent event) {
             if (event.phase != TickEvent.Phase.END) return;
+            while (nativeRow.isPressed()) defense.toggleNative();
+            while (shield.isPressed()) defense.cycleShield();
             while (armor.isPressed()) defense.toggleArmor();
             while (toughness.isPressed()) defense.toggleToughness();
             while (cycle.isPressed()) {

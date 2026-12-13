@@ -12,6 +12,8 @@ public final class DefensiveRow {
     private static final ResourceLocation ICONS = new ResourceLocation("textures/gui/icons.png");
     private static final ResourceLocation TOUGHNESS =
             new ResourceLocation(Tags.MOD_ID, "textures/gui/hud/icons/toughness.png");
+    private static final ResourceLocation SHIELD =
+            new ResourceLocation(Tags.MOD_ID, "textures/gui/hud/icons/magic_shielding.png");
 
     private DefensiveRow() {}
 
@@ -28,7 +30,13 @@ public final class DefensiveRow {
                 GlStateManager.color(1, 1, 1, 1);
                 mc.getTextureManager().bindTexture(TOUGHNESS);
                 Gui.drawModalRectWithCustomSizedTexture(x, top, 0, 0, 9, 9, 9, 9);
-                drawLabel(mc, DefenseFrame.label(ratings.toughness), x, top, scale);
+                x += drawLabel(mc, DefenseFrame.label(ratings.toughness), x, top, scale);
+            }
+            if (ratings.shielding != null) {
+                GlStateManager.color(1, 1, 1, 1);
+                mc.getTextureManager().bindTexture(SHIELD);
+                Gui.drawModalRectWithCustomSizedTexture(x, top, 0, 0, 9, 9, 9, 9);
+                drawLabel(mc, DefenseFrame.label(ratings.shielding), x, top, scale);
             }
         });
     }

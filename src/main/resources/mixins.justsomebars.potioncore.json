@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "plugin": "com.mahghuuuls.justsomebars.compat.PotionCoreVerifier",
+  "minVersion": "0.8",
+  "package": "com.mahghuuuls.justsomebars.compat.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": ["PotionCoreOverlayMixin"]
+}
