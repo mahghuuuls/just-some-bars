@@ -20,10 +20,11 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 
 public final class DefenseOverlay {
     private final SurvivalLayout layout;
-    private final DefensiveRow row = new DefensiveRow();
+    private final DefensiveRow row;
 
     DefenseOverlay(SurvivalLayout layout) {
         this.layout = layout;
+        row = new DefensiveRow(layout.presentation);
         ((net.minecraft.client.resources.IReloadableResourceManager) Minecraft.getMinecraft().getResourceManager())
                 .registerReloadListener(manager -> row.clear());
     }
@@ -37,7 +38,7 @@ public final class DefenseOverlay {
     private final DefensiveRatings reader = new DefensiveRatings();
     private DefenseFrame ratings = DefenseFrame.EMPTY;
     private boolean reserved;
-    private int top;
+    private int bottom;
     private int nativeStart;
 
     void toggleArmor() {
@@ -95,16 +96,20 @@ public final class DefenseOverlay {
     private void reserve(RenderGameOverlayEvent event, boolean nativePass) {
         if (ratings.isEmpty() || reserved) return;
         int height = GuiIngameForge.left_height;
-        // Forge 1.12.2 reserves ten pixels even when level == 0. Leave other reservations intact.
+        // Only reuse Forge's empty native armor reservation when no decorations occupy it.
         if (nativePass && nativeStart >= 0 && height == nativeStart + 10
                 && !PotionCoreOverlay.hasNativeDecoration()
                 && ForgeHooks.getTotalArmorValue(Minecraft.getMinecraft().player) <= 0) {
             height = nativeStart;
-        } else {
-            GuiIngameForge.left_height += DefensiveRow.HEIGHT + 1;
         }
-        top = event.getResolution().getScaledHeight() - height;
-        reserved = true;
+        try {
+            int step = row.measure(ratings, event.getResolution().getScaleFactor());
+            GuiIngameForge.left_height = Math.max(GuiIngameForge.left_height, height + step);
+            bottom = event.getResolution().getScaledHeight() - height + 9;
+            reserved = true;
+        } catch (RuntimeException failure) {
+            restoreNative(failure);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -116,8 +121,8 @@ public final class DefenseOverlay {
         if (!reserved) return;
         reserved = false;
         try {
-            row.draw(ratings, event.getResolution().getScaledWidth() / 2 - 91,
-                    top, event.getResolution().getScaleFactor());
+            row.draw(event.getResolution().getScaledWidth() / 2 - 91,
+                    bottom, event.getResolution().getScaleFactor());
         } catch (RuntimeException failure) {
             restoreNative(failure);
         }

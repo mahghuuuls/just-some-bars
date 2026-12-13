@@ -7,11 +7,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class HealthFrameTest {
     @Test void usesLiveValuesAndClipsOnlyGeometry() {
-        assertEquals(90, HealthFrame.capture(BARS, 18, 20, 0).fillWidth(100));
-        assertEquals(45, HealthFrame.capture(BARS, 18, 40, 0).fillWidth(100));
-        assertEquals(0, HealthFrame.capture(BARS, 0, 20, 0).fillWidth(100));
+        assertEquals(90, PlanFixture.measure(HealthFrame.capture(BARS, 18, 20, 0).reading()).fill);
+        assertEquals(45, PlanFixture.measure(HealthFrame.capture(BARS, 18, 40, 0).reading()).fill);
+        assertEquals(0, PlanFixture.measure(HealthFrame.capture(BARS, 0, 20, 0).reading()).fill);
         HealthFrame excess = HealthFrame.capture(BARS, 22, 20, 0);
-        assertEquals(100, excess.fillWidth(100));
+        assertEquals(100, PlanFixture.measure(excess.reading()).fill);
         assertEquals(22F, excess.current);
     }
 

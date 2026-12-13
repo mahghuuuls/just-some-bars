@@ -49,7 +49,7 @@ class ProviderRegistryTest {
         attribute = 4D;
         assertEquals(4, pass().get(0).reading.value);
         attribute = 6D;
-        assertEquals(0.5, pass().get(0).fraction());
+        assertEquals(50, PlanFixture.measure(pass().get(0)).fill);
         attribute = 4D;
         assertEquals(4, pass().get(0).reading.value);
         attribute = null;
@@ -111,7 +111,7 @@ class ProviderRegistryTest {
         List<ProviderRow> added = pass();
         assertEquals(3, added.size());
         assertEquals("t:charges", added.get(0).entry.id);
-        assertEquals(0.6, added.get(0).fraction());
+        assertEquals(60, PlanFixture.measure(added.get(0)).fill);
         countdown.release();
         assertEquals(2, pass().size());
         registry.clearFrame();
@@ -134,13 +134,13 @@ class ProviderRegistryTest {
             assertEquals(1, rows.size());
             assertSame(i == 0 ? Reading.PENDING : i == 1 ? Reading.ABSENT : null, registry.snapshot("t:a"));
             assertEquals(i + 1, calls.get());
-            assertEquals(Entry.Mode.VALUE, rows.get(0).mode);
+            assertEquals(Entry.Mode.VALUE, PlanFixture.measure(rows.get(0)).mode);
             assertEquals(ORIGINAL, h.display());
         }
         assertEquals(1, errors.size());
         ProviderRow signed = pass().get(0);
         assertEquals(Reading.Range.DISPLAY, signed.reading.range);
-        assertEquals(0.5, signed.fraction());
+        assertEquals(50, PlanFixture.measure(signed).fill);
         assertEquals(BARS, h.display());
         registry.capture();
         registry.draw(row -> { if (row.entry.id.equals("t:a")) throw new IllegalArgumentException(); });

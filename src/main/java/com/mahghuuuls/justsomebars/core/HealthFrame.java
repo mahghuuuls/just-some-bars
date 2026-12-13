@@ -1,5 +1,7 @@
 package com.mahghuuuls.justsomebars.core;
 
+import com.mahghuuuls.justsomebars.api.v1.Reading;
+
 /** One decision shared by Forge suppression and the final overlay pass. */
 public final class HealthFrame {
     public enum Owner { ORIGINAL, BARS, HIDDEN }
@@ -27,8 +29,13 @@ public final class HealthFrame {
         return new HealthFrame(owner, Math.max(0, health), maximum);
     }
 
-    public int fillWidth(int width) {
-        if (owner != Owner.BARS || width <= 0) return 0;
-        return Math.round(width * Math.min(1.0F, current / maximum));
+    public Reading reading() {
+        if (owner != Owner.BARS) return Reading.ABSENT;
+        // Keep the decimal precision of the source floats when widening to the public double API.
+        return Reading.resource(decimal(current), decimal(maximum));
+    }
+
+    private static double decimal(float value) {
+        return value == (int) value ? value : Double.parseDouble(Float.toString(value));
     }
 }

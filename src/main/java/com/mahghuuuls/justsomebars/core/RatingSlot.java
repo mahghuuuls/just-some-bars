@@ -1,15 +1,26 @@
 package com.mahghuuuls.justsomebars.core;
 
-/** Remember the measured width while a present fixed rating is temporarily hidden. */
+/** A temporarily hidden Fixed cell keeps both its measured width and its row height. */
 public final class RatingSlot {
     private int reserved;
+    private int width;
+    private int step;
 
-    public int advance(boolean fixed, int visibleWidth, int minimum) {
-        if (!fixed) {
-            reserved = 0;
-            return visibleWidth;
-        }
-        reserved = Math.max(reserved, Math.max(visibleWidth, minimum));
-        return reserved;
+    public void clear() {
+        reserved = width = step = 0;
     }
+
+    public void measure(boolean fixed, MeterPlan plan, Presentation.Spec spec, int minimum,
+                        int guiScale, int fontHeight) {
+        int icon = spec.icon ? spec.iconSize : 0;
+        int spacing = (icon == 0 ? 0 : icon + 1) + 4;
+        int visible = plan == null ? 0 : spacing + plan.labelWidth;
+        reserved = fixed ? Math.max(reserved, Math.max(visible, minimum + spacing)) : 0;
+        width = fixed ? reserved : visible;
+        int text = MeterPlan.extent(fontHeight - 2, spec.textScale(guiScale), guiScale);
+        step = width == 0 ? 0 : Math.max(icon, text) + spec.gap;
+    }
+
+    public int width() { return width; }
+    public int step() { return step; }
 }

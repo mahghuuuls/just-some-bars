@@ -182,12 +182,17 @@ class SurvivalLayoutTest {
     @Test void measuredToughnessGapKeepsShieldIconStationary() {
         RatingSlot slot = new RatingSlot();
         int armorEnd = 26;
-        int measured = 14 + DefenseFrame.label(0.004).length() * 6;
-        int shieldX = armorEnd + slot.advance(true, measured, 26);
-        assertEquals(armorEnd + measured, shieldX);
-        assertEquals(shieldX, armorEnd + slot.advance(true, 0, 26));
-        assertEquals(0, slot.advance(false, 0, 26));
-        assertEquals(26, slot.advance(true, 0, 26));
+        MeterPlan measured = PlanFixture.measure(Reading.number(0.004));
+        Presentation.Spec spec = layout.presentation.get("justsomebars:toughness");
+        slot.measure(true, measured, spec, 12, 1, 9);
+        int shieldX = armorEnd + slot.width();
+        assertEquals(armorEnd + 14 + measured.labelWidth, shieldX);
+        slot.measure(true, null, spec, 12, 1, 9);
+        assertEquals(shieldX, armorEnd + slot.width());
+        slot.measure(false, null, spec, 12, 1, 9);
+        assertEquals(0, slot.width());
+        slot.measure(true, null, spec, 12, 1, 9);
+        assertEquals(26, slot.width());
     }
 
     @Test void fixedRatingSlotsRequireAnAvailableOwnedValue() {

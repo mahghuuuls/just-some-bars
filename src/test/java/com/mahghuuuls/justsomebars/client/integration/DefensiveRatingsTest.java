@@ -1,6 +1,8 @@
 package com.mahghuuuls.justsomebars.client.integration;
 
+import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.core.DefenseFrame;
+import com.mahghuuuls.justsomebars.core.PlanFixture;
 import net.minecraft.entity.ai.attributes.AttributeMap;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
 import net.minecraft.entity.ai.attributes.IAttribute;
@@ -70,9 +72,9 @@ class DefensiveRatingsTest {
         attributes.registerAttribute(ARMOR).setBaseValue(30);
         attributes.registerAttribute(ARMOR_TOUGHNESS).setBaseValue(0.004);
         DefenseFrame values = reader.read(attributes, true, true);
-        assertEquals("30", DefenseFrame.label(values.armor));
+        assertEquals("30", PlanFixture.measure(Reading.number(values.armor)).text);
         assertEquals(0.004, values.toughness);
-        assertEquals("0.004", DefenseFrame.label(values.toughness));
+        assertEquals("0.004", PlanFixture.measure(Reading.number(values.toughness)).text);
     }
 
     @Test void oneFaultCannotDisableTheOtherRatingOrInventAnArmorValue() {

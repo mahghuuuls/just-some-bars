@@ -12,7 +12,8 @@ import java.util.Objects;
 public final class SurvivalLayout {
     public enum Spacing { AUTOMATIC, FIXED, COMPACT }
     public static final String AIR = "justsomebars:air";
-    public static final int STEP = 13;
+    public static final String HUNGER = "justsomebars:hunger";
+    public final Presentation presentation = new Presentation();
     public static final int NONE = -1;
     private final Map<String, Spacing> overrides = new HashMap<>();
     private Spacing spacing = Spacing.AUTOMATIC;
@@ -84,7 +85,7 @@ public final class SurvivalLayout {
             started = true;
             left = leftHeight;
             right = reuseFood && rightHeight == base + 10 ? base : rightHeight;
-            if (foodHeight != NONE) right = Math.max(right, foodHeight + STEP);
+            if (foodHeight != NONE) right = Math.max(right, foodHeight + presentation.get(HUNGER).step());
             return true;
         }
 
@@ -94,10 +95,10 @@ public final class SurvivalLayout {
             if (row.opacity <= 0 && !reserves(entry.id, entry.reserveWhenHidden)) return;
             if (entry.side == Entry.Side.LEFT) {
                 positions.put(entry.id, left);
-                left += STEP;
+                left += presentation.get(entry.id).step();
             } else {
                 positions.put(entry.id, right);
-                right += STEP;
+                right += presentation.get(entry.id).step();
             }
         }
 
@@ -109,7 +110,7 @@ public final class SurvivalLayout {
         public void airPass() {
             if (airOwner != Display.BARS || (breath == 300 && !reserves(AIR, false))) return;
             if (breath < 300) airHeight = right;
-            right += STEP;
+            right += presentation.get(AIR).step();
         }
 
         public int foodHeight() { return foodHeight; }

@@ -1,0 +1,110 @@
+package com.mahghuuuls.justsomebars.client.render;
+
+import com.mahghuuuls.justsomebars.api.v1.Entry;
+import com.mahghuuuls.justsomebars.api.v1.Entry.Mode;
+import com.mahghuuuls.justsomebars.api.v1.Entry.Side;
+import com.mahghuuuls.justsomebars.api.v1.Reading;
+import com.mahghuuuls.justsomebars.core.MeterPlan;
+import com.mahghuuuls.justsomebars.core.Presentation.Spec;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.util.ResourceLocation;
+
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/** Built-ins and providers share the exact measurement and draw path. */
+public final class MeterDrawing {
+    private static final String ICONS = "minecraft:textures/gui/icons.png";
+    public static final Entry HEALTH = new Entry("justsomebars:health", "Health", ICONS,
+            EnumSet.allOf(Mode.class), Mode.INSIDE, Side.LEFT, 0, 0xff3840, 10);
+    public static final Entry FOOD = new Entry("justsomebars:hunger", "Hunger", ICONS,
+            EnumSet.allOf(Mode.class), Mode.BAR, Side.RIGHT, 0, 0xee9735, 10);
+    public static final Entry AIR = new Entry("justsomebars:air", "Air", ICONS,
+            EnumSet.allOf(Mode.class), Mode.BAR, Side.RIGHT, 30, 0x59d6f4, 10);
+
+    // Do not retain the key, player or world in cached values.
+    private static final Map<Entry, Cache> CACHE = new WeakHashMap<>();
+
+    private MeterDrawing() {}
+
+    public static void invalidate() { CACHE.clear(); }
+
+    private static final class Cache {
+        final ResourceLocation icon;
+        MeterPlan plan;
+        Spec spec;
+        Reading last;
+        int guiScale, space;
+        boolean unicode;
+        FontRenderer font;
+
+        Cache(Entry entry) {
+            icon = entry.icon == null ? null : new ResourceLocation(entry.icon);
+        }
+
+        MeterPlan measure(Entry entry, Reading r, Spec settings, int scale, int available, FontRenderer renderer) {
+            if (plan != null && settings == spec && guiScale == scale && space == available
+                    && font == renderer && unicode == renderer.getUnicodeFlag() && last.range == r.range
+                    && last.value == r.value && last.low == r.low && last.high == r.high) return plan;
+            plan = new MeterPlan(entry, r, settings, scale, available, renderer.FONT_HEIGHT, renderer::getStringWidth);
+            last = r;
+            spec = settings;
+            guiScale = scale;
+            space = available;
+            font = renderer;
+            unicode = renderer.getUnicodeFlag();
+            return plan;
+        }
+    }
+
+    public static MeterPlan measure(Entry entry, Reading r, Spec settings, int scale, int space) {
+        return CACHE.computeIfAbsent(entry, Cache::new).measure(entry, r, settings, scale, space,
+                Minecraft.getMinecraft().fontRenderer);
+    }
+
+    public static void draw(Entry entry, Reading reading, Spec spec, int center, int bottom,
+                            int scale, float opacity, float highlight) {
+        Minecraft mc = Minecraft.getMinecraft();
+        MeterPlan plan = measure(entry, reading, spec, scale, center);
+        boolean left = entry.side == Side.LEFT;
+        int x = left ? center - plan.width : center;
+        int top = bottom - plan.height;
+        int edge = left ? center - plan.outerWidth : center + plan.outerWidth;
+        HudDrawing.withState(() -> {
+            if (plan.iconSize > 0) {
+                GlStateManager.color(1, 1, 1, opacity);
+                mc.getTextureManager().bindTexture(CACHE.get(entry).icon);
+                drawIcon(entry, left ? edge : edge - plan.iconSize,
+                        top + (plan.height - plan.iconSize + 1) / 2, plan.iconSize);
+            }
+            if (plan.mode != Mode.VALUE) {
+                int background = entry == HEALTH ? 0xff401e23 : entry == FOOD ? 0xff402616
+                        : entry == AIR ? 0xff133249 : 0xff192135;
+                ClassicMeter.draw(x, top, plan.width, plan.height, plan.fill, entry.rgb,
+                        background, plan.segments, opacity);
+            }
+            if (highlight > 0) {
+                int alpha = Math.round(highlight * 170);
+                Gui.drawRect(x, top, x + plan.width, bottom, (alpha << 24) | 0xff3535);
+            }
+            if (plan.text.isEmpty()) return;
+            int labelX = plan.labelX(center, left);
+            HudDrawing.drawValue(mc.fontRenderer, plan.text, labelX, top, plan.labelWidth, plan.height,
+                    scale, plan.rawWidth, opacity, plan.scale);
+        });
+    }
+
+    private static void drawIcon(Entry entry, int x, int y, int size) {
+        if (entry == HEALTH || entry == FOOD || entry == AIR) {
+            int v = entry == HEALTH ? 0 : entry == FOOD ? 27 : 18;
+            Gui.drawScaledCustomSizeModalRect(x, y, 16, v, 9, 9, size, size, 256, 256);
+            if (entry != AIR) Gui.drawScaledCustomSizeModalRect(x, y, 52, v, 9, 9, size, size, 256, 256);
+        } else {
+            Gui.drawScaledCustomSizeModalRect(x, y, 0, 0, 9, 9, size, size, 9, 9);
+        }
+    }
+}

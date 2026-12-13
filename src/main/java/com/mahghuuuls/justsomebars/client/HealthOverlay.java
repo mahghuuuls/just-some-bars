@@ -1,6 +1,7 @@
 package com.mahghuuuls.justsomebars.client;
 
-import com.mahghuuuls.justsomebars.client.render.ClassicHealthBar;
+import com.mahghuuuls.justsomebars.client.render.MeterDrawing;
+import com.mahghuuuls.justsomebars.core.Presentation;
 import com.mahghuuuls.justsomebars.core.HealthFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -16,7 +17,8 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 public final class HealthOverlay {
     private HealthFrame.Owner owner = HealthFrame.Owner.BARS;
     private HealthFrame frame = HealthFrame.ORIGINAL;
-    private int top;
+    private int bottom;
+    private Presentation.Spec spec;
     private boolean claimed;
 
     void select(HealthFrame.Owner choice) {
@@ -31,9 +33,9 @@ public final class HealthOverlay {
         } else if (event.getType() == HEALTH && frame.owner != HealthFrame.Owner.ORIGINAL) {
             event.setCanceled(true);
             if (frame.owner == HealthFrame.Owner.BARS && !claimed) {
-                top = event.getResolution().getScaledHeight() - GuiIngameForge.left_height
-                        - (ClassicHealthBar.HEIGHT - 9);
-                GuiIngameForge.left_height += ClassicHealthBar.HEIGHT + 1;
+                spec = ClientSetup.LAYOUT.presentation.get(MeterDrawing.HEALTH.id);
+                bottom = event.getResolution().getScaledHeight() - GuiIngameForge.left_height + 9;
+                GuiIngameForge.left_height += spec.step();
                 claimed = true;
             }
         }
@@ -56,8 +58,8 @@ public final class HealthOverlay {
         if (event.getType() == ALL && claimed) {
             claimed = false;
             try {
-                ClassicHealthBar.draw(frame, event.getResolution().getScaledWidth() / 2 - 91,
-                        top, event.getResolution().getScaleFactor());
+                MeterDrawing.draw(MeterDrawing.HEALTH, frame.reading(), spec,
+                        event.getResolution().getScaledWidth() / 2, bottom, event.getResolution().getScaleFactor(), 1, 0);
             } catch (RuntimeException failure) {
                 restoreNative(failure);
             }

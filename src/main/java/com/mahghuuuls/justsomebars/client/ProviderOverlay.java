@@ -1,14 +1,12 @@
 package com.mahghuuuls.justsomebars.client;
 
-import com.mahghuuuls.justsomebars.api.v1.Entry;
+import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
-import com.mahghuuuls.justsomebars.client.render.ClassicHealthBar;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import com.mahghuuuls.justsomebars.core.SurvivalMeter;
 import net.minecraft.block.material.Material;
-import com.mahghuuuls.justsomebars.client.render.ProviderDrawing;
+import com.mahghuuuls.justsomebars.client.render.MeterDrawing;
 import com.mahghuuuls.justsomebars.core.ProviderRegistry;
-import com.mahghuuuls.justsomebars.core.ProviderRow;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
@@ -61,7 +59,7 @@ public final class ProviderOverlay {
         }
         registry.start();
         ((IReloadableResourceManager) mc.getResourceManager())
-                .registerReloadListener(manager -> ProviderDrawing.invalidate());
+                .registerReloadListener(manager -> MeterDrawing.invalidate());
     }
 
     // A GUI toggle never resets replay protection. A new player, world or connection always does.
@@ -153,18 +151,21 @@ public final class ProviderOverlay {
         reserve(false);
         ScaledResolution resolution = event.getResolution();
         int center = resolution.getScaledWidth() / 2;
-        int base = resolution.getScaledHeight() - 3;
+        int base = resolution.getScaledHeight() + 9;
+        int scale = resolution.getScaleFactor();
         if (stack.foodHeight() != SurvivalLayout.NONE) {
-            food.draw(() -> ClassicHealthBar.drawSurvival(center, base - stack.foodHeight(), false, stack.food));
+            food.draw(() -> MeterDrawing.draw(MeterDrawing.FOOD, Reading.resource(stack.food, 20),
+                    layout.presentation.get(MeterDrawing.FOOD.id), center, base - stack.foodHeight(), scale, 1, 0));
         }
         if (stack.airHeight() != SurvivalLayout.NONE) {
-            air.draw(() -> ClassicHealthBar.drawSurvival(center, base - stack.airHeight(), true, stack.breath));
+            air.draw(() -> MeterDrawing.draw(MeterDrawing.AIR, Reading.resource(stack.breath, 300),
+                    layout.presentation.get(MeterDrawing.AIR.id), center, base - stack.airHeight(), scale, 1, 0));
         }
         registry.draw(row -> {
             int height = stack.height(row.entry.id);
             if (height == SurvivalLayout.NONE || row.opacity <= 0) return;
-            int x = center - (row.entry.side == Entry.Side.LEFT ? 91 : 0);
-            ProviderDrawing.draw(row, x, base - height, resolution.getScaleFactor());
+            MeterDrawing.draw(row.entry, row.reading, layout.presentation.get(row.entry.id),
+                    center, base - height, scale, row.opacity, row.highlight);
         });
         stack = null;
     }

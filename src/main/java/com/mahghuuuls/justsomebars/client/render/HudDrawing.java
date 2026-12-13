@@ -1,5 +1,6 @@
 package com.mahghuuuls.justsomebars.client.render;
 
+import com.mahghuuuls.justsomebars.core.MeterPlan;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import org.lwjgl.BufferUtils;
@@ -9,7 +10,6 @@ import org.lwjgl.opengl.GL14;
 import java.nio.FloatBuffer;
 
 final class HudDrawing {
-    private static final float LABEL_SCALE = 0.75F;
     // All rendering runs on the client thread. Keep native buffer allocation off the frame path.
     private static final FloatBuffer COLOR = BufferUtils.createFloatBuffer(16);
 
@@ -46,26 +46,20 @@ final class HudDrawing {
         }
     }
 
-    static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight, int guiScale) {
-        drawValue(font, text, x, top, boxWidth, boxHeight, guiScale, font.getStringWidth(text), 1);
-    }
-
     static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight,
-                          int guiScale, int measuredWidth, float opacity) {
+                          int guiScale, int measuredWidth, float opacity, float scale) {
         // FontRenderer treats near-zero alpha as an unspecified (opaque) color.
         int alpha = Math.round(opacity * 255);
         if (alpha < 4) return;
         int outline = (alpha << 24) | 0x36151c;
         int label = (alpha << 24) | 0xffffff;
         GlStateManager.enableBlend();
-        // At 1x a smaller font would drop entire strokes from the bitmap.
-        float scale = guiScale == 1 ? 1.0F : LABEL_SCALE;
         float pixels = scale * guiScale;
         int width = measuredWidth - 1;
         int height = font.FONT_HEIGHT - 2;
         float left = x + Math.round((boxWidth * guiScale - width * pixels) / 2) / (float) guiScale;
         float y = top + Math.round((boxHeight * guiScale - height * pixels) / 2) / (float) guiScale;
-        float edge = Math.max(1, Math.round(pixels * 0.75F)) / pixels;
+        float edge = MeterPlan.outline(scale, guiScale) / pixels;
         GlStateManager.pushMatrix();
         try {
             GlStateManager.translate(left, y, 0);
