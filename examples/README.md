@@ -1,0 +1,13 @@
+# JAWMS development handoff
+
+Minecraft 1.12.2, Java 8, draft generation 1. This example tests registration and ownership. It makes no claim about an existing JAWMS build.
+
+Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.java) with only `build/libs/justsomebars-1.0.0-api.jar` on the compile classpath. In a Forge project use `compileOnly files('libs/justsomebars-1.0.0-api.jar')`. Never ship that JAR or copy JSB classes into the addon. Install the full JSB mod on the client for paired testing. Use the dev JAR for an MCP development launch. The version number is provisional.
+
+1. Keep the bridge on the physical client. In post-init call `bridge.connect(Loader.isModLoaded("justsomebars"), this::readMana, icon)`. Use a standalone namespaced texture path or null. The sample checks the stable generation method before loading v1. An older mod with no probe keeps native control.
+2. Read the current synchronized player profile each time. Return null until ready, then a Mana with finite current and positive maximum. Zero is a real reading. Clear the provider's cached state on disconnect, world change and respawn. No server messages or gameplay changes belong in a reader.
+3. Keep one accepted registration for `jawms:mana`. Check `bridge.useNative()` in the normal native draw hook after Forge Pre ALL on every frame. True means follow the existing JAWMS display settings. False suppresses only that indicator. Use the Chat event before JSB draws in Post ALL. Preserve the existing ManaHudRenderEvent. Never gate spell logic or event delivery on rendering.
+4. Keep the registration across ordinary reconnects. Call `bridge.close()` on permanent removal, outside overlay callbacks. Register and release on the client thread. Mid-pass changes take effect at the next pass. Do not reconnect on every draw.
+5. Use a stable namespaced ID outside the reserved justsomebars namespace. Include VALUE in supported modes as the safe fallback. The preferred mode must be supported. Segmented entries accept 2 through 38 segments. Order increases away from the hotbar. Providers recommend appearance. JSB handles drawing.
+
+The development slice draws eligible survival and adventure readings. Pending, absent, failed, rejected and released readings leave control with the companion. Player overrides, temporary hiding, final layout and confirmed refusal effects are separate implementation steps. Keep shortage delivery independent of drawing. Never infer it from balance or chat. Before a compatibility claim, test a precise client and server pair, including no JSB, first sync, zero, hidden GUI, alternative display settings, respawn, reconnect and targeted server refusals.

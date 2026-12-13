@@ -47,10 +47,15 @@ final class HudDrawing {
     }
 
     static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight, int guiScale) {
+        drawValue(font, text, x, top, boxWidth, boxHeight, guiScale, font.getStringWidth(text));
+    }
+
+    static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight,
+                          int guiScale, int measuredWidth) {
         // At 1x a smaller font would drop entire strokes from the bitmap.
         float scale = guiScale == 1 ? 1.0F : LABEL_SCALE;
         float pixels = scale * guiScale;
-        int width = font.getStringWidth(text) - 1;
+        int width = measuredWidth - 1;
         int height = font.FONT_HEIGHT - 2;
         float left = x + Math.round((boxWidth * guiScale - width * pixels) / 2) / (float) guiScale;
         float y = top + Math.round((boxHeight * guiScale - height * pixels) / 2) / (float) guiScale;

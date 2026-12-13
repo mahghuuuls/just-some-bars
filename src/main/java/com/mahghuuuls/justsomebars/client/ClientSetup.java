@@ -17,6 +17,7 @@ public final class ClientSetup {
         DefenseOverlay defense = new DefenseOverlay();
         MinecraftForge.EVENT_BUS.register(overlay);
         MinecraftForge.EVENT_BUS.register(defense);
+        MinecraftForge.EVENT_BUS.register(new ProviderOverlay());
         if (FMLLaunchHandler.isDeobfuscatedEnvironment()) {
             MinecraftForge.EVENT_BUS.register(new DevelopmentSelector(overlay, defense));
         }

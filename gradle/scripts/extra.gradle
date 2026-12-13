@@ -3,3 +3,17 @@
 
 // If you wish to use the default helper methods, uncomment the line below
 // apply from: 'gradle/scripts/helpers.gradle'
+
+def apiJar = tasks.register('apiJar', Jar) {
+    archiveClassifier.set('api')
+    from sourceSets.main.output
+    include 'com/mahghuuuls/justsomebars/api/**'
+}
+tasks.named('assemble') { dependsOn apiJar }
+
+// The example cannot resolve JSB internals. Never add it to the shipping source set.
+def example = sourceSets.create('providerExample') {
+    java.srcDir 'examples/provider'
+    compileClasspath = files(apiJar)
+}
+tasks.named('check') { dependsOn example.classesTaskName }
