@@ -1,6 +1,7 @@
 package com.mahghuuuls.justsomebars.core;
 
 import com.mahghuuuls.justsomebars.api.v1.Entry;
+import com.mahghuuuls.justsomebars.api.v1.Style;
 import com.mahghuuuls.justsomebars.api.v1.Hud;
 import com.mahghuuuls.justsomebars.api.v1.FoodClaim;
 import com.mahghuuuls.justsomebars.api.v1.Feedback;
@@ -93,6 +94,11 @@ public final class ProviderRegistry extends Hud {
 
     @Override protected Double attributeValue(String name) {
         return attributes.apply(name);
+    }
+
+    @Override protected Registration.Result acceptStyle(String source, Style style) {
+        if (Thread.currentThread() != client) return Registration.Result.WRONG_THREAD;
+        return layout.styles.register(source, style, message -> report.accept(message, null));
     }
 
     @Override protected Registration accept(String source, Entry entry, Supplier<Reading> reader) {

@@ -19,6 +19,8 @@ final class HudDrawing {
         int previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         boolean textured = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
         boolean alpha = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        int alphaFunction = GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC);
+        float cutoff = GL11.glGetFloat(GL11.GL_ALPHA_TEST_REF);
         boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
         int src = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
         int dst = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
@@ -29,6 +31,8 @@ final class HudDrawing {
         try {
             GlStateManager.enableTexture2D();
             GlStateManager.enableAlpha();
+            // Vanilla rejects faint pixels even when FontRenderer re-enables the alpha test.
+            GlStateManager.alphaFunc(GL11.GL_GREATER, 0);
             GlStateManager.enableBlend();
             GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
             GlStateManager.color(1, 1, 1, 1);
@@ -40,6 +44,7 @@ final class HudDrawing {
             else GlStateManager.disableBlend();
             if (textured) GlStateManager.enableTexture2D();
             else GlStateManager.disableTexture2D();
+            GlStateManager.alphaFunc(alphaFunction, cutoff);
             if (alpha) GlStateManager.enableAlpha();
             else GlStateManager.disableAlpha();
             GlStateManager.color(red, green, blue, opacity);
@@ -48,11 +53,17 @@ final class HudDrawing {
 
     static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight,
                           int guiScale, int measuredWidth, float opacity, float scale) {
+        drawValue(font, text, x, top, boxWidth, boxHeight, guiScale, measuredWidth, opacity, scale, 0xffffffff);
+    }
+
+    static void drawValue(FontRenderer font, String text, int x, int top, int boxWidth, int boxHeight,
+                          int guiScale, int measuredWidth, float opacity, float scale, int color) {
         // FontRenderer treats near-zero alpha as an unspecified (opaque) color.
-        int alpha = Math.round(opacity * 255);
-        if (alpha < 4) return;
+        int alpha = Math.round(opacity * (color >>> 24));
+        if (alpha == 0) return;
+        alpha = Math.max(4, alpha);
         int outline = (alpha << 24) | 0x36151c;
-        int label = (alpha << 24) | 0xffffff;
+        int label = (alpha << 24) | (color & 0xffffff);
         GlStateManager.enableBlend();
         float pixels = scale * guiScale;
         int width = measuredWidth - 1;

@@ -15,6 +15,7 @@ public final class SurvivalLayout {
     public static final String HUNGER = "justsomebars:hunger";
     public HealthFrame.Bonus bonus = HealthFrame.Bonus.BESIDE;
     public final MeterEffects effects = new MeterEffects();
+    public final StyleBook styles = new StyleBook();
     public final Presentation presentation = new Presentation();
     public static final int NONE = -1;
     private final Map<String, Spacing> overrides = new HashMap<>();

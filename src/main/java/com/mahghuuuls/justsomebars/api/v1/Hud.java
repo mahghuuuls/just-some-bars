@@ -21,6 +21,16 @@ public abstract class Hud {
         return active.accept(source, entry, reader);
     }
 
+    /** Register a named texture for this client launch without providing a resource reader. */
+    public static Registration.Result registerStyle(int generation, String source, Style style) {
+        if (generation != JustSomeBars.generation()) return Registration.Result.INCOMPATIBLE;
+        return active == null ? Registration.Result.NOT_READY : active.acceptStyle(source, style);
+    }
+
+    protected Registration.Result acceptStyle(String source, Style style) {
+        return Registration.Result.INCOMPATIBLE;
+    }
+
     /** Use the current player's effective attribute value without a display range. */
     public static Registration attribute(int generation, String source, Entry entry, String name) {
         return attribute(generation, source, entry, name, null, null);

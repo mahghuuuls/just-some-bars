@@ -60,7 +60,7 @@ public final class ProviderOverlay {
         }
         registry.start();
         ((IReloadableResourceManager) mc.getResourceManager())
-                .registerReloadListener(manager -> MeterDrawing.invalidate());
+                .registerReloadListener(manager -> MeterDrawing.reload(layout.styles, manager));
     }
 
     // A GUI toggle never resets replay protection. A new player, world or connection always does.

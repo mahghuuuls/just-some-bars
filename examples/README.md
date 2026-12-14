@@ -33,3 +33,18 @@ A client replacing hunger can call `FoodClaim claim = Hud.claimFood(1, "jafs");`
 A shield provider can return `Reading.resource(points, capacity).withDamageTrail().withThreshold(40, 0xffcc44)`. Repeat the recommendations on each snapshot. A new reading without a threshold removes the marker. The position is in the same units as the value, so `Reading.scaled(temperature, -20, 80).withThreshold(50, 0xff6600)` places it at 70%. Nonfinite and out-of-range positions omit the marker. A reading has at most one marker. The last call wins.
 
 Only recommend trails for loss-bearing pools. Leave ordinary mana and stamina spending unmarked. Crossing a threshold has no gameplay or shortage effect. Guard these optional methods for older v1 builds that lack them, for example by catching NoSuchMethodError around only these calls and returning the base reading.
+
+## Client style registration
+
+Register once per launch on the client thread after initialization. No resource reader is needed. Keep the call in an optional client bridge and guard older v1 builds that lack the Style class or registration method.
+
+```java
+Registration.Result fill = Hud.registerStyle(1, "sample", new Style(
+    Style.Kind.FILL, "sample:silk", "Silk", "sample:textures/gui/silk.png"));
+Registration.Result frame = Hud.registerStyle(1, "sample", new Style(
+    Style.Kind.FRAME, "sample:brass", "Brass", "sample:textures/gui/brass.png"));
+```
+
+Use stable namespaced IDs and standalone PNGs under assets/sample. The first accepted ID per kind wins. Supply a horizontally repeatable 16×8 fill or a 9×9 frame with a transparent center and four-pixel corners. The renderer stretches only the center row and column of the frame edges. White accepts the full tint. Darker pixels shade it. Keep text and numbers out of the image.
+
+Registration accepts a description independently of PNG availability. Resource packs can replace either path. Missing or unreadable textures and wrong dimensions temporarily resolve to Classic. If Classic also fails, a plain tinted fill or no border keeps the value visible. Reload resources after correcting the image.

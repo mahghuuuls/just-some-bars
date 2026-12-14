@@ -4,10 +4,13 @@ import com.mahghuuuls.justsomebars.api.v1.Entry;
 import com.mahghuuuls.justsomebars.api.v1.Entry.Mode;
 import com.mahghuuuls.justsomebars.api.v1.Entry.Side;
 import com.mahghuuuls.justsomebars.api.v1.Reading;
+import com.mahghuuuls.justsomebars.api.v1.Style.Kind;
 import com.mahghuuuls.justsomebars.core.MeterPlan;
 import com.mahghuuuls.justsomebars.core.MeterEffects.Frame;
 import com.mahghuuuls.justsomebars.core.LabelFormat;
 import com.mahghuuuls.justsomebars.core.Presentation.Spec;
+import com.mahghuuuls.justsomebars.core.StyleBook;
+import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -37,7 +40,17 @@ public final class MeterDrawing {
 
     private MeterDrawing() {}
 
-    public static void invalidate() { CACHE.clear(); }
+    private static StyleTextures textures;
+
+    public static void reload(StyleBook styles, IResourceManager manager) {
+        CACHE.clear();
+        if (textures != null) textures.release();
+        textures = new StyleTextures(styles, manager);
+    }
+
+    public static String effective(Kind kind, String entry) {
+        return textures.resolver.effective(kind, entry);
+    }
 
     private static final class Cache {
         final ResourceLocation icon;
@@ -96,8 +109,8 @@ public final class MeterDrawing {
             if (plan.mode != Mode.VALUE) {
                 int background = entry == HEALTH ? 0xff401e23 : entry == FOOD ? 0xff402616
                         : entry == AIR ? 0xff133249 : 0xff192135;
-                ClassicMeter.draw(x, top, plan.width, plan.height, plan.fill, entry.rgb,
-                        background, plan.segments, opacity, effects);
+                BarRenderer.draw(x, top, plan, entry, LabelFormat.fraction(reading), background, opacity,
+                        effects, textures);
             }
             if (highlight > 0) {
                 int alpha = Math.round(highlight * 170);
@@ -106,7 +119,7 @@ public final class MeterDrawing {
             if (plan.text.isEmpty()) return;
             int labelX = plan.labelX(center, left);
             HudDrawing.drawValue(mc.fontRenderer, plan.text, labelX, top, plan.labelWidth, plan.height,
-                    scale, plan.rawWidth, opacity, plan.scale);
+                    scale, plan.rawWidth, opacity, plan.scale, textures.book.colors(entry.id).text);
         });
     }
 
@@ -123,7 +136,7 @@ public final class MeterDrawing {
                         badge.iconSize);
             }
             HudDrawing.drawValue(mc.fontRenderer, badge.text, left, y, badge.labelWidth, badge.labelHeight,
-                    scale, badge.rawWidth, 1, badge.scale);
+                    scale, badge.rawWidth, 1, badge.scale, textures.book.colors(BONUS.id).text);
         });
     }
 
@@ -133,8 +146,8 @@ public final class MeterDrawing {
         int fill = (int) Math.round(width * LabelFormat.fraction(bonus));
         int y = bottom - health.height + 1;
         HudDrawing.withState(() -> {
-            if (fill > 0) Gui.drawRect(x, y, x + fill, y + 2, 0xff000000 | BONUS.rgb);
-            ClassicMeter.trail(x, y, width, 2, fill, effects, 1);
+            if (fill > 0) BarRenderer.fill(x, y, width, 2, fill, LabelFormat.fraction(bonus), BONUS, 1, textures);
+            BarRenderer.trail(x, y, width, 2, fill, effects, 1);
         });
     }
 
