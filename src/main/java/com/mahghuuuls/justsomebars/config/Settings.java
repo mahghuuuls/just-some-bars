@@ -8,6 +8,8 @@ import com.mahghuuuls.justsomebars.api.v1.Style.Kind;
 import com.mahghuuuls.justsomebars.core.BarColors;
 import com.mahghuuuls.justsomebars.core.HealthFrame;
 import com.mahghuuuls.justsomebars.core.HudGroups;
+import com.mahghuuuls.justsomebars.core.MeterEffects;
+import com.mahghuuuls.justsomebars.core.FeedbackPolicy;
 import com.mahghuuuls.justsomebars.core.Presentation;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import com.mahghuuuls.justsomebars.core.StyleBook;
@@ -63,7 +65,7 @@ public final class Settings {
 
     private boolean defined(JsonObject layer, String section, String name, String key) {
         JsonObject values = fields(layer, section, name);
-        return values.has(key) && (!section.equals("entries") || applies(key, values.get(key)));
+        return (layer != defaults || !masked(section, name, key)) && values.has(key) && (!section.equals("entries") || applies(key, values.get(key)));
     }
 
     public boolean locked() { return personal.has("lock"); }
@@ -78,7 +80,7 @@ public final class Settings {
     }
 
     public Origin origin(String section, String name, String key) {
-        if (defined(personal, section, name, key)) return Origin.PLAYER;
+        if (defined(personal, section, name, key) || masked(section, name, key)) return Origin.PLAYER;
         if (!defined(defaults, section, name, key)) return Origin.BUILT_IN;
         return locked() ? Origin.LOCKED : Origin.PACK;
     }
@@ -91,17 +93,116 @@ public final class Settings {
         return name == null ? object(root, section) : object(object(root, section), name);
     }
 
+    String value(String id, String key, String fallback) {
+        JsonObject fields = merged(id == null ? "global" : "entries", id);
+        return fields.has(key) ? fields.get(key).getAsString() : fallback;
+    }
+
     private JsonObject merged(String section, String name) {
         JsonObject result = new JsonObject();
         for (JsonObject layer : new JsonObject[]{defaults, personal}) {
             for (Map.Entry<String, JsonElement> field : fields(layer, section, name).entrySet()) {
-                if (!section.equals("entries") || applies(field.getKey(), field.getValue())) {
+                if (defined(layer, section, name, field.getKey())) {
                     result.add(field.getKey(), field.getValue());
                 }
             }
         }
         return result;
     }
+
+    private boolean masked(String section, String name, String key) {
+        JsonElement flag = fields(object(personal, "builtins"), section, name).get(key);
+        return flag != null && flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean() && flag.getAsBoolean();
+    }
+
+    static void inherit(JsonObject draft, String id, String key) {
+        String section = id == null ? "global" : "entries";
+        fields(draft, section, id).remove(key);
+        fields(object(draft, "builtins"), section, id).remove(key);
+    }
+
+    boolean hasPack() {
+        return pack.has("entries") || pack.has("global") || pack.has("groups");
+    }
+
+    JsonObject portable() {
+        JsonObject result = new JsonObject();
+        result.addProperty("schema", 1);
+        exportFields(result, "global", null);
+        for (String name : names("groups")) exportFields(result, "groups", name);
+        for (String id : names("entries")) exportFields(result, "entries", id);
+        return result;
+    }
+
+    private void exportFields(JsonObject result, String section, String name) {
+        JsonObject target = Preferences.ensure(result, section, name);
+        for (Map.Entry<String, JsonElement> field : merged(section, name).entrySet()) {
+            if (Preferences.includes(section, field.getKey(), false)) target.add(field.getKey(), field.getValue());
+        }
+    }
+
+    void reset(JsonObject doc, LayoutDraft.Scope scope, String id, String group,
+               java.util.function.Function<String, String> groupOf, boolean usePack) {
+        boolean style = scope == LayoutDraft.Scope.APPEARANCE;
+        if (style || scope == LayoutDraft.Scope.EVERYTHING) resetFields(doc, "global", null, style, usePack);
+        if (scope == LayoutDraft.Scope.GROUP) resetFields(doc, "groups", group, false, usePack);
+        if (scope == LayoutDraft.Scope.EVERYTHING) {
+            for (String name : candidates("groups")) resetFields(doc, "groups", name, false, usePack);
+        }
+        for (String name : candidates("entries")) {
+            if (scope == LayoutDraft.Scope.ENTRY && !name.equals(id)) continue;
+            if (scope == LayoutDraft.Scope.GROUP && !group.equals(value(name, "group", groupOf.apply(name)))) continue;
+            resetFields(doc, "entries", name, style, usePack);
+        }
+    }
+
+    private Set<String> candidates(String section) {
+        Set<String> ids = names(section);
+        for (JsonObject source : new JsonObject[]{pack, object(personal, "builtins")}) {
+            for (Map.Entry<String, JsonElement> e : object(source, section).entrySet()) ids.add(e.getKey());
+        }
+        return ids;
+    }
+
+    // An explicit built-in reset suppresses inherited fields without hardcoding provider defaults.
+    // A locked pack reset refreshes only the requested portion of the frozen snapshot.
+    private void resetFields(JsonObject doc, String section, String name, boolean style, boolean usePack) {
+        JsonObject overrides = fields(doc, section, name);
+        JsonObject masks = fields(object(doc, "builtins"), section, name);
+        JsonObject frozen = object(object(doc, "lock"), "defaults");
+        JsonObject source = fields(pack, section, name);
+        Set<String> keys = new HashSet<>();
+        for (JsonObject layer : new JsonObject[]{overrides, masks, fields(defaults, section, name), source}) {
+            for (Map.Entry<String, JsonElement> e : layer.entrySet()) keys.add(e.getKey());
+        }
+        if (locked() && usePack && section.equals("groups") && object(pack, "groups").has(name)) {
+            Preferences.ensure(frozen, section, name);
+        }
+        for (String key : keys) {
+            if (!Preferences.includes(section, key, style)) continue;
+            overrides.remove(key);
+            masks.remove(key);
+            if (!usePack) {
+                if (source.has(key) || fields(defaults, section, name).has(key)) {
+                    Preferences.ensure(Preferences.ensure(doc, "builtins", null), section, name).addProperty(key, true);
+                }
+            } else if (locked()) {
+                JsonObject target = Preferences.ensure(frozen, section, name);
+                if (!source.has(key)) target.remove(key);
+                else {
+                    target.add(key, source.get(key));
+                    if (key.equals("group")) {
+                        String group = source.get(key).getAsString();
+                        if (!groups.contains(group) && object(pack, "groups").has(group)) {
+                            Preferences.ensure(frozen, "groups", null).add(group, HudFiles.copy(fields(pack, "groups", group)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Set<String> configured() { return names("entries"); }
 
     private Set<String> names(String section) {
         Set<String> keys = new HashSet<>();
@@ -129,6 +230,7 @@ public final class Settings {
         layout.resetPreferences();
         JsonObject global = merged("global", null);
         dimensions(layout.presentation, global, null);
+        layout.effects.preset(choice(global, "feedback", FeedbackPolicy.Preset.class, FeedbackPolicy.Preset.NORMAL));
         layout.spacing(choice(global, "spacing", SurvivalLayout.Spacing.class, SurvivalLayout.Spacing.AUTOMATIC));
         layout.bonus = choice(global, "absorption", HealthFrame.Bonus.class, HealthFrame.Bonus.BESIDE);
         if (locked()) {
@@ -164,12 +266,36 @@ public final class Settings {
             dimensions(layout.presentation, f, id);
             layout.styles.select(Kind.FILL, id, text(f, "fill", null));
             layout.styles.select(Kind.FRAME, id, text(f, "frame", null));
-            layout.styles.colors(id, new BarColors(f.has("color") ? BarColors.Ramp.solid(color(f, "color", 0)) : null,
+            applyEffects(layout, id, f);
+            BarColors.Mode mode = choice(f, "tint", BarColors.Mode.class, BarColors.Mode.SOLID);
+            BarColors.Ramp ramp = f.has("color") ? BarColors.Ramp.solid(color(f, "color", 0)) : null;
+            if (mode != BarColors.Mode.SOLID) {
+                ramp = new ColorStops(text(f, "stops", ColorStops.DEFAULT)).ramp(mode, flag(f, "stepped", false));
+            }
+            layout.styles.colors(id, new BarColors(ramp,
                     f.has("background") ? color(f, "background", 0) : null,
                     color(f, "border", -1), color(f, "text", -1)));
         }
         layout.hunger(layout.owner(SurvivalLayout.HUNGER, Display.BARS));
         layout.air(layout.owner(SurvivalLayout.AIR, Display.BARS));
+    }
+
+    private static boolean flag(JsonObject f, String key, boolean fallback) {
+        return f.has(key) ? f.get(key).getAsBoolean() : fallback;
+    }
+
+    private static void applyEffects(SurvivalLayout layout, String id, JsonObject f) {
+        layout.always(id, flag(f, "always", false));
+        layout.feedback(id, new FeedbackPolicy(Display.BARS, false, flag(f, "flash", true),
+                flag(f, "pulse", true), flag(f, "fade", true), integer(f, "intensity", 100) / 100F));
+        layout.effects.marker(id, flag(f, "marker", true));
+        if (f.has("trail") || f.has("trailStyle") || f.has("holdMs") || f.has("durationMs")
+                || f.has("trailColor") || f.has("trailOpacity")) {
+            layout.effects.configureTrail(id, f.has("trail") ? f.get("trail").getAsBoolean() : null, new MeterEffects.Trail(
+                    choice(f, "trailStyle", MeterEffects.Style.class, MeterEffects.Style.SHRINK),
+                    integer(f, "holdMs", 250), integer(f, "durationMs", 500),
+                    color(f, "trailColor", 0xffeeee), integer(f, "trailOpacity", 80) / 100F));
+        }
     }
 
     private static Integer integer(JsonObject f, String key, Integer fallback) {
@@ -203,6 +329,7 @@ public final class Settings {
                 else validateFields(entry.getValue().getAsJsonObject(), section, path + "." + name, report);
             }
         }
+        if (player) Preferences.validateMasks(root, report);
         if (player && root.has("lock")) {
             JsonObject lock = object(root, "lock");
             JsonObject frozen = object(lock, "defaults");
@@ -221,7 +348,7 @@ public final class Settings {
         }
     }
 
-    private static void reject(JsonObject fields, String key, String path, Consumer<String> report) {
+    static void reject(JsonObject fields, String key, String path, Consumer<String> report) {
         fields.remove(key);
         report.accept(path + " invalid. Using inherited or built-in value.");
     }
@@ -259,9 +386,20 @@ public final class Settings {
             case "spacing": return SurvivalLayout.Spacing.valueOf(string(v)) != null;
             default: break;
         }
+        if (section.equals("global") && key.equals("feedback")) {
+            return FeedbackPolicy.Preset.valueOf(string(v)) != null;
+        }
         if (section.equals("global")) return !key.equals("absorption") || HealthFrame.Bonus.valueOf(string(v)) != null;
         switch (key) {
-            case "color": case "background": case "border": case "text":
+            case "stepped": case "always": case "flash": case "pulse": case "fade":
+            case "trail": case "marker": return v.getAsJsonPrimitive().isBoolean();
+            case "tint": return BarColors.Mode.valueOf(string(v)) != null;
+            case "stops": new ColorStops(string(v)); return true;
+            case "trailStyle": return MeterEffects.Style.valueOf(string(v)) != null;
+            case "holdMs": return number(v) >= 0;
+            case "durationMs": return number(v) > 0;
+            case "intensity": case "trailOpacity": return number(v) >= 0 && number(v) <= 100;
+            case "trailColor": case "color": case "background": case "border": case "text":
                 return string(v).matches("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?");
             case "order": number(v); return true;
             case "group": return v.getAsJsonPrimitive().isString() && !string(v).trim().isEmpty();

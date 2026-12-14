@@ -19,7 +19,7 @@ final class BarRenderer {
     static void draw(int x, int top, MeterPlan plan, Entry entry, double fraction, int background,
                      float opacity, Frame effects, StyleTextures textures) {
         int width = plan.width, height = plan.height, pixels = plan.fill, segments = plan.segments;
-        BarColors colors = textures.book.colors(entry.id);
+        BarColors colors = textures.preferences().colors(entry.id);
         int track = colors.background == null ? background : colors.background;
         int alpha = Math.round(255 * opacity) << 24;
         // Back the inside edge even for one-pixel frames. Fill geometry remains two pixels inset.
@@ -34,7 +34,7 @@ final class BarRenderer {
             int tint = divider <= x + 2 + pixels ? 0x111422 : 0x566077;
             Gui.drawRect(divider, top + 2, divider + 1, top + height - 2, alpha | tint);
         }
-        DynamicTexture border = textures.resolver.resolve(Kind.FRAME, entry.id);
+        DynamicTexture border = textures.resolver.resolve(Kind.FRAME, entry.id, textures.preferences());
         if (border != null) {
             GlStateManager.enableBlend();
             int argb = colors.frame;
@@ -53,8 +53,8 @@ final class BarRenderer {
     // Repeat a tile in track coordinates. Only the tint sampling depends on the gradient mode.
     static void fill(int x, int y, int width, int height, int pixels, double fraction,
                      Entry entry, float opacity, StyleTextures textures) {
-        DynamicTexture texture = textures.resolver.resolve(Kind.FILL, entry.id);
-        BarColors.Ramp ramp = textures.book.colors(entry.id).fill;
+        DynamicTexture texture = textures.resolver.resolve(Kind.FILL, entry.id, textures.preferences());
+        BarColors.Ramp ramp = textures.preferences().colors(entry.id).fill;
         boolean spatial = ramp != null && (ramp.mode == BarColors.Mode.FIXED || ramp.mode == BarColors.Mode.STRETCHED);
         GlStateManager.enableBlend();
         GlStateManager.color(1, 1, 1, 1);

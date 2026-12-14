@@ -26,6 +26,9 @@ import java.util.function.Consumer;
 public final class HudFiles {
     private static final Gson JSON = new GsonBuilder().serializeNulls().setPrettyPrinting().disableHtmlEscaping().create();
     private final Source pack, player;
+    private final java.util.List<String> problems = new java.util.ArrayList<>();
+
+    public java.util.List<String> problems() { return java.util.Collections.unmodifiableList(problems); }
     private final Consumer<String> log;
 
     public HudFiles(Path directory, Consumer<String> log) {
@@ -35,6 +38,7 @@ public final class HudFiles {
     }
 
     public Settings load() {
+        problems.clear();
         return resolve(true);
     }
 
@@ -57,6 +61,55 @@ public final class HudFiles {
     public void validate(Consumer<String> report) {
         // Separate readers leave this session's draft and stale-write guards untouched.
         new HudFiles(pack.path.getParent(), report).resolve(false);
+    }
+
+    void validateEditor(Consumer<String> report) {
+        java.util.List<String> issues = new java.util.ArrayList<>();
+        HudFiles check = new HudFiles(pack.path.getParent(), message -> {
+            log.accept(message);
+            issues.add(message);
+        });
+        check.resolve(false);
+        if (issues.isEmpty()) {
+            for (Source file : new Source[]{check.pack, check.player}) {
+                report.accept(file.path.getFileName() + (file.loaded == null ? " missing. Using defaults." : " valid."));
+            }
+            report.accept("No edits applied.");
+        } else {
+            report.accept("Check config/justsomebars/ and restart after repair. Originals retained.");
+            issues.forEach(report);
+        }
+    }
+
+    String export(JsonObject document) throws IOException {
+        byte[] bytes = encode(document);
+        parse(bytes);
+        Path directory = pack.path.resolveSibling("exports");
+        Files.createDirectories(directory);
+        Path output = Files.createTempFile(directory, "pack-", ".json");
+        Files.write(output, bytes);
+        log.accept("Exported HUD defaults to " + output);
+        return output.getFileName().toString();
+    }
+
+    /** Notification receipts never participate in player history or touch a damaged source. */
+    public boolean firstNotice(Iterable<String> pending) {
+        Path path = player.path.resolveSibling("notices.json");
+        try {
+            JsonObject seen = Files.notExists(path) ? new JsonObject() : parse(Files.readAllBytes(path));
+            boolean changed = false;
+            for (String id : pending) {
+                if (!seen.has(id)) {
+                    seen.addProperty(id, true);
+                    changed = true;
+                }
+            }
+            if (changed) replace(path, encode(seen));
+            return changed;
+        } catch (IOException | SecurityException failure) {
+            log.accept("notices.json unavailable. Check New entries in Display.");
+            return false;
+        }
     }
 
     public JsonObject draft() { return copy(player.document); }
@@ -167,6 +220,7 @@ public final class HudFiles {
         private boolean migration;
 
         void invalid(String message) {
+            problems.add(message);
             writable = false;
             log.accept(message);
         }
@@ -207,8 +261,9 @@ public final class HudFiles {
             } catch (IOException | SecurityException ignored) {
                 // A missing or corrupt recovery copy never replaces the source.
             }
-            log.accept(path.getFileName() + " unreadable, unsupported or migration failed. Using " + fallback
-                    + ". Original retained. " + failure.getClass().getSimpleName());
+            invalid(path.getFileName() + (migration ? " migration failed" : failure instanceof com.google.gson.stream.MalformedJsonException
+                    || failure instanceof java.io.EOFException ? " invalid JSON" : " cannot load")
+                    + ". Using " + fallback + ".");
         }
 
         boolean commit() {

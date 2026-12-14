@@ -16,6 +16,37 @@ public final class LayoutDraft {
     private final HudFiles files;
     private final Deque<JsonObject> past = new ArrayDeque<>(), future = new ArrayDeque<>();
     private JsonObject current;
+    private Settings resolved;
+    private String nudging;
+
+    public void finishNudge() { nudging = null; }
+
+    public void nudge(String group, int dx, int dy) {
+        HudGroups.Group old = preview.groups.get(group);
+        int x = Math.max(-32767, Math.min(32767, old.x + dx));
+        int y = Math.max(-32767, Math.min(32767, old.y + dy));
+        if (x == old.x && y == old.y) return;
+        boolean continuing = group.equals(nudging);
+        JsonObject next = HudFiles.copy(continuing ? past.peek() : current);
+        HudGroups.Group start = continuing ? nudgeStart : old;
+        if (start.x != x || start.y != y) {
+            JsonObject fields = section(section(next, "groups"), group);
+            if (start.x != x) fields.addProperty("x", x);
+            if (start.y != y) fields.addProperty("y", y);
+        }
+        if (!continuing) {
+            remember(current);
+            nudgeStart = old;
+        }
+        restore(next);
+        nudging = group;
+        if (current.equals(past.peek())) {
+            past.pop();
+            finishNudge();
+        }
+    }
+
+    private HudGroups.Group nudgeStart;
     public final SurvivalLayout preview = new SurvivalLayout();
 
     public LayoutDraft(HudFiles files) {
@@ -25,16 +56,23 @@ public final class LayoutDraft {
     }
 
     private void restore(JsonObject value) {
-        files.preview(value).apply(preview);
+        resolved = files.preview(value);
+        resolved.apply(preview);
         current = value;
     }
 
-    private void change(Consumer<JsonObject> action) {
+    private boolean change(Consumer<JsonObject> action) {
+        finishNudge();
         JsonObject next = HudFiles.copy(current);
         action.accept(next);
-        if (current.equals(next)) return;
+        if (current.equals(next)) return false;
         JsonObject previous = current;
         restore(next);
+        remember(previous);
+        return true;
+    }
+
+    private void remember(JsonObject previous) {
         past.push(previous);
         if (past.size() > 100) past.removeLast();
         future.clear();
@@ -44,12 +82,14 @@ public final class LayoutDraft {
     public boolean canRedo() { return !future.isEmpty(); }
 
     public void undo() {
+        finishNudge();
         if (!canUndo()) return;
         future.push(current);
         restore(past.pop());
     }
 
     public void redo() {
+        finishNudge();
         if (!canRedo()) return;
         past.push(current);
         restore(future.pop());
@@ -91,34 +131,69 @@ public final class LayoutDraft {
     }
 
     void size(String id, Dimension key, Integer value) {
-        if (value == null && (id == null ? !current.has("global")
-                : !current.has("entries") || !current.getAsJsonObject("entries").has(id))) return;
+        if (value == null && !personal(id, key.key())) return;
         change(doc -> {
             JsonObject fields = id == null ? section(doc, "global") : entry(doc, id);
-            if (value == null) fields.remove(key.key());
+            if (value == null) Settings.inherit(doc, id, key.key());
             else fields.addProperty(key.key(), value);
         });
     }
 
-    public void reset() {
+    public String value(String id, String key, String fallback) {
+        return resolved.value(id, key, fallback);
+    }
+
+    public boolean personal(String id, String key) {
+        return resolved.origin(id == null ? "global" : "entries", id, key) == Settings.Origin.PLAYER;
+    }
+
+    public void set(String id, String key, String value) {
+        if (value == null && !personal(id, key)) return;
         change(doc -> {
-            // Reset geometry across all rows. Keep styles, ownership, lock and unknown fields.
-            if (doc.has("global")) clearSizes(doc.getAsJsonObject("global"));
-            if (doc.has("entries")) doc.getAsJsonObject("entries").entrySet().forEach(e -> {
-                JsonObject fields = e.getValue().getAsJsonObject();
-                clearSizes(fields);
-                fields.remove("order");
-                fields.remove("group");
-            });
-            if (doc.has("groups")) doc.getAsJsonObject("groups").entrySet().forEach(e -> {
-                JsonObject group = e.getValue().getAsJsonObject();
-                for (String key : new String[]{"anchor", "growth", "x", "y"}) group.remove(key);
-            });
+            JsonObject fields = id == null ? section(doc, "global") : entry(doc, id);
+            if (value == null) Settings.inherit(doc, id, key);
+            else if ("true".equals(value) || "false".equals(value)) fields.addProperty(key, Boolean.valueOf(value));
+            else if (value.matches("[0-9]+")) fields.addProperty(key, Integer.parseInt(value));
+            else fields.addProperty(key, value);
         });
     }
 
-    private static void clearSizes(JsonObject fields) {
-        for (Dimension dimension : Dimension.values()) fields.remove(dimension.key());
+    public enum Scope { ENTRY, GROUP, APPEARANCE, EVERYTHING }
+
+    public java.util.Set<String> configured() { return resolved.configured(); }
+
+    public Settings.Origin origin(String id, String key) {
+        return resolved.origin(id == null ? "global" : "entries", id, key);
+    }
+
+    public boolean locked() { return resolved.locked(); }
+    public boolean hasPack() { return resolved.hasPack(); }
+
+    public void toggleLock(Iterable<String> ids) {
+        change(doc -> {
+            if (locked()) doc.remove("lock");
+            else resolved.lock(doc, ids);
+        });
+    }
+
+    public void enable(String id) {
+        if (preview.pending(id)) change(doc -> {
+            doc.getAsJsonObject("lock").getAsJsonObject("known").addProperty(id, true);
+            entry(doc, id).addProperty("owner", "BARS");
+        });
+    }
+
+    public boolean reset(Scope scope, String id, String group, java.util.function.Function<String, String> groupOf,
+                      boolean usePack) {
+        return change(doc -> resolved.reset(doc, scope, id, group, groupOf, usePack && hasPack()));
+    }
+
+    public String export() throws IOException { return files.export(resolved.portable()); }
+
+    public List<String> validate() {
+        List<String> results = new java.util.ArrayList<>();
+        files.validateEditor(results::add);
+        return results;
     }
 
     public void apply(SurvivalLayout live) throws IOException {

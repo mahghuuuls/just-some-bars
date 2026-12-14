@@ -5,6 +5,8 @@ import com.mahghuuuls.justsomebars.client.editor.LayoutScreen;
 import com.mahghuuuls.justsomebars.api.v1.Entry.Mode;
 import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.core.HealthFrame.Bonus;
+import com.mahghuuuls.justsomebars.core.HudTrace;
+import com.mahghuuuls.justsomebars.core.HudTrace.Reason;
 import com.mahghuuuls.justsomebars.core.MeterEffects;
 import com.mahghuuuls.justsomebars.core.MeterPlan;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
@@ -33,8 +35,8 @@ public final class HealthOverlay {
     private Presentation.Spec spec;
     private boolean claimed;
     private SurvivalLayout layout = ClientSetup.LAYOUT;
-    private final MeterEffects.Clock healthClock = layout.effects.new Clock(MeterDrawing.HEALTH.id);
-    private final MeterEffects.Clock bonusClock = layout.effects.new Clock(MeterDrawing.BONUS.id);
+    private MeterEffects.Clock healthClock = layout.effects.new Clock(MeterDrawing.HEALTH.id);
+    private MeterEffects.Clock bonusClock = layout.effects.new Clock(MeterDrawing.BONUS.id);
     private MeterEffects.Frame healthEffect, bonusEffect;
     private Reading health, bonus;
     private Bonus choice;
@@ -93,9 +95,12 @@ public final class HealthOverlay {
     }
 
     void begin(EntityPlayerSP player) {
-        layout = ClientSetup.currentLayout();
-        if (revision != ClientSetup.LAYOUT.revision()) {
-            revision = ClientSetup.LAYOUT.revision();
+        SurvivalLayout selected = ClientSetup.currentLayout();
+        if (layout != selected || revision != selected.revision()) {
+            layout = selected;
+            revision = layout.revision();
+            healthClock = layout.effects.new Clock(MeterDrawing.HEALTH.id);
+            bonusClock = layout.effects.new Clock(MeterDrawing.BONUS.id);
             owner = HealthFrame.Owner.valueOf(layout.owner(MeterDrawing.HEALTH.id, Display.BARS).name());
         }
         claimed = false;
@@ -115,6 +120,16 @@ public final class HealthOverlay {
             bonus = frame.bonus();
             boolean numeric = MeterPlan.resolve(MeterDrawing.HEALTH, health, spec) == Mode.VALUE;
             choice = frame.effective(layout.bonus, numeric);
+            HudTrace trace = ClientSetup.trace();
+            if (trace != null) {
+                Display display = Display.valueOf(frame.owner.name());
+                Reason state = display == Display.ORIGINAL ? Reason.ORIGINAL
+                        : display == Display.HIDDEN ? Reason.HIDDEN : Reason.UNKNOWN;
+                trace.record(MeterDrawing.HEALTH.id, "minecraft", health, display, HudTrace.Rule.AVAILABLE, state);
+                trace.record(MeterDrawing.BONUS.id, "minecraft", bonus, display, HudTrace.Rule.ABSORPTION,
+                        display != Display.BARS ? state : bonus.value == 0 ? Reason.ZERO
+                                : choice == Bonus.HIDDEN ? Reason.HIDDEN : Reason.UNKNOWN);
+            }
             long now = System.nanoTime() / 1_000_000L;
             Object identity = session.get();
             if (frame == actual) {
@@ -139,6 +154,8 @@ public final class HealthOverlay {
                 HudGroups.Box box = rows.box(MeterDrawing.HEALTH.id);
                 if (box == null) return;
                 MeterDrawing.draw(MeterDrawing.HEALTH, health, spec, box, event.getResolution(), 1, 0, healthEffect);
+                HudTrace trace = ClientSetup.trace();
+                if (trace != null) trace.drawn(MeterDrawing.HEALTH.id);
                 if (choice == Bonus.SEPARATE) {
                     MeterDrawing.draw(MeterDrawing.BONUS, bonus, bonusSpec, rows.box(MeterDrawing.BONUS.id),
                             event.getResolution(), 1, 0, bonusEffect);
@@ -146,6 +163,7 @@ public final class HealthOverlay {
                 int edge = box.edge(Side.LEFT);
                 if (choice == Bonus.OVERLAY) MeterDrawing.strip(plan, bonus, bonusEffect, edge, box.bottom);
                 if (badge != null) MeterDrawing.beside(plan, badge, edge, box.bottom, event.getResolution().getScaleFactor());
+                if (trace != null && choice != Bonus.HIDDEN) trace.drawn(MeterDrawing.BONUS.id);
             } catch (RuntimeException failure) {
                 restoreNative(failure);
             }

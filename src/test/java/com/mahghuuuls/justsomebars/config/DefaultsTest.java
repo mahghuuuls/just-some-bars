@@ -1,0 +1,154 @@
+package com.mahghuuuls.justsomebars.config;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mahghuuuls.justsomebars.core.SurvivalLayout;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.*;
+
+class DefaultsTest {
+    @TempDir Path root;
+    private final SurvivalLayout live = new SurvivalLayout();
+    private static final String MANA = "sample:mana";
+    private static final String PACK = "{'schema':1,'groups':{'right':{'x':3}},'global':{'frame':'art:steel'},"
+            + "'entries':{'sample:mana':{'group':'right','fill':'art:wave','color':'#000099','order':4},"
+            + "'sample:new':{'order':8}}}";
+
+    private void write(String name, String data) throws Exception {
+        Files.write(root.resolve(name + ".json"), data.replace((char) 39, '"').getBytes(UTF_8));
+    }
+
+    private LayoutDraft reload() {
+        HudFiles files = new HudFiles(root, msg -> {});
+        files.load().apply(live);
+        return new LayoutDraft(files);
+    }
+
+    @Test void lockedUpdatesReceiptsAndPortableView() throws Exception {
+        write("pack", PACK);
+        write("player", "{'schema':1,'history':[5],'entries':{'sample:mana':{'private':true}}}");
+        LayoutDraft d = reload();
+        d.set(MANA, "order", "4");
+        d.toggleLock(Collections.singleton(MANA));
+        d.apply(live);
+        write("pack", PACK.replace("wave", "water").replace("4", "6"));
+        d = reload();
+        assertEquals("art:wave", d.value(MANA, "fill", ""));
+        assertTrue(live.pending("sample:new"));
+        for (int i = 0; i < 3; i++) {
+            HudFiles files = new HudFiles(root, msg -> fail(msg));
+            assertEquals(i == 0, files.firstNotice(Collections.singleton("sample:new")));
+        }
+        byte[] before = Files.readAllBytes(root.resolve("player.json"));
+        String json = new String(Files.readAllBytes(root.resolve("exports").resolve(d.export())), UTF_8);
+        assertArrayEquals(before, Files.readAllBytes(root.resolve("player.json")));
+        JsonObject result = new JsonParser().parse(json).getAsJsonObject();
+        assertEquals(1, result.get("schema").getAsInt());
+        assertFalse(json.matches("(?s).*(history|private|lock|HIDDEN|notices).*"));
+        assertTrue(json.contains("art:wave"));
+        d.enable("sample:new");
+        d.apply(live);
+        d = reload();
+        assertFalse(live.pending("sample:new"));
+        d.set("sample:new", "owner", "HIDDEN");
+        d.toggleLock(Collections.emptyList());
+        d.apply(live);
+        d = reload();
+        assertEquals("4", d.value(MANA, "order", ""));
+        assertEquals("art:water", d.value(MANA, "fill", ""));
+        assertEquals("HIDDEN", d.value("sample:new", "owner", ""));
+        Files.delete(root.resolve("player.json"));
+        write("pack", json.replace("#000099", "#FFAABB").replace("\"x\": 3", "\"x\": 13"));
+        d = reload();
+        assertFalse(d.locked());
+        assertEquals("#FFAABB", d.value(MANA, "color", ""));
+        assertEquals(13, live.groups.get("right").x);
+    }
+
+    @Test void eachScopeIsReversibleAndDoesNotTouchOtherGroupsOrUnknownFields() throws Exception {
+        write("pack", PACK);
+        for (LayoutDraft.Scope scope : LayoutDraft.Scope.values()) {
+            write("player", "{'schema':1,'groups':{'right':{'x':22}},'entries':{"
+                    + "'sample:mana':{'fill':'art:mine','order':9,'future':true},'other:id':{'order':7}}}");
+            LayoutDraft d = reload();
+            d.reset(scope, MANA, "right", id -> id.equals(MANA) ? "right" : "left", false);
+            assertEquals("-", d.value(MANA, "fill", "-"));
+            assertEquals(scope == LayoutDraft.Scope.APPEARANCE ? "9" : "-", d.value(MANA, "order", "-"));
+            assertEquals(scope == LayoutDraft.Scope.EVERYTHING ? "-" : "7", d.value("other:id", "order", "-"));
+            assertEquals(scope == LayoutDraft.Scope.GROUP || scope == LayoutDraft.Scope.EVERYTHING
+                    ? 0 : 22, d.preview.groups.get("right").x);
+            d.undo();
+            assertEquals("art:mine", d.value(MANA, "fill", "-"));
+            assertEquals("art:mine", reload().value(MANA, "fill", "-"));
+            d.redo();
+            d.apply(live);
+            d = reload();
+            assertEquals("-", d.value(MANA, "fill", "-"));
+            assertEquals("true", d.value(MANA, "future", "-"));
+            d.reset(scope, MANA, "right", id -> "right", true);
+            assertEquals("art:wave", d.value(MANA, "fill", "-"));
+        }
+    }
+
+    @Test void absentProviderDoesNotBelongToLeftUnlessAssigned() throws Exception {
+        write("player", "{'schema':1,'entries':{'sample:mana':{'order':7,'color':'#FF0000'},"
+                + "'sample:other':{'group':'left','order':5}}}");
+        LayoutDraft d = reload();
+        d.reset(LayoutDraft.Scope.GROUP, "justsomebars:health", "left", id -> null, false);
+        d.apply(live);
+        LayoutDraft restored = reload();
+        assertEquals("7", restored.value(MANA, "order", ""));
+        assertEquals("#FF0000", restored.value(MANA, "color", ""));
+        assertEquals("-", restored.value("sample:other", "order", "-"));
+        assertEquals("right", live.groups.groupOf(MANA, com.mahghuuuls.justsomebars.api.v1.Entry.Side.RIGHT));
+    }
+
+    @Test void damagedMasksFallBackIndependentlyAndCanBeCleared() throws Exception {
+        write("pack", PACK);
+        write("player", "{'schema':1,'builtins':{'entries':{'sample:bad':5,'sample:new':{'order':true},"
+                + "'sample:mana':{'fill':'true','order':true}}}}");
+        LayoutDraft d = reload();
+        java.util.List<String> messages = d.validate();
+        assertTrue(messages.stream().anyMatch(s -> s.contains("player.json.builtins.entries.sample:bad")));
+        assertTrue(messages.stream().anyMatch(s -> s.contains("player.json.builtins.entries.sample:mana.fill")));
+        assertEquals("art:wave", d.value(MANA, "fill", ""));
+        assertEquals("-", d.value(MANA, "order", "-"));
+        assertEquals("-", d.value("sample:new", "order", "-"));
+        d.set(MANA, "order", null);
+        assertEquals("4", d.value(MANA, "order", "-"));
+    }
+
+    @Test void explicitHiddenIsPortableWhilePendingIsNot() throws Exception {
+        write("pack", PACK);
+        LayoutDraft d = reload();
+        d.toggleLock(Collections.singleton(MANA));
+        d.set(MANA, "owner", "HIDDEN");
+        assertTrue(d.preview.pending("sample:new"));
+        String json = new String(Files.readAllBytes(root.resolve("exports").resolve(d.export())), UTF_8);
+        JsonObject entries = new JsonParser().parse(json).getAsJsonObject().getAsJsonObject("entries");
+        assertEquals("HIDDEN", entries.getAsJsonObject(MANA).get("owner").getAsString());
+        assertFalse(entries.getAsJsonObject("sample:new").has("owner"));
+    }
+
+    @Test void lockedResetCanOptIntoUpdatedStyleOnly() throws Exception {
+        write("pack", PACK);
+        LayoutDraft d = reload();
+        d.toggleLock(Collections.singleton(MANA));
+        d.apply(live);
+        write("pack", PACK.replace("wave", "water").replace("4", "6"));
+        d = reload();
+        d.reset(LayoutDraft.Scope.APPEARANCE, MANA, "right", id -> "right", true);
+        d.apply(live);
+        d = reload();
+        assertTrue(d.locked());
+        assertEquals("art:water", d.value(MANA, "fill", ""));
+        assertEquals("4", d.value(MANA, "order", ""));
+    }
+}

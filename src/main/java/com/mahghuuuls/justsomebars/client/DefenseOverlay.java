@@ -6,6 +6,9 @@ import com.mahghuuuls.justsomebars.core.DefenseOwnership;
 import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import com.mahghuuuls.justsomebars.client.render.DefensiveRow;
 import com.mahghuuuls.justsomebars.core.DefenseFrame;
+import com.mahghuuuls.justsomebars.core.HudTrace;
+import com.mahghuuuls.justsomebars.core.HudTrace.Reason;
+import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
@@ -99,6 +102,7 @@ public final class DefenseOverlay {
         ratings = DefenseFrame.EMPTY;
         EntityPlayerSP player = mc.player;
         if (drawFailed || player == null || mc.getRenderViewEntity() != player || mc.gameSettings.hideGUI) return;
+        if (ClientSetup.editor() != null) ClientSetup.editor().shieldAvailable(potionCore.verified);
         boolean armor = showArmor && !originalArmor;
         DefenseFrame raw = reader.read(player.getAttributeMap(), armor, showToughness, potionCore.verified);
         DefenseOwnership choice = DefenseOwnership.resolve(!originalArmor && (!armor || raw.armor != null),
@@ -106,6 +110,36 @@ public final class DefenseOverlay {
         PotionCoreOverlay.begin(choice);
         ratings = choice.project(raw, layout);
         if (ratings.isEmpty()) row.clear();
+        HudTrace trace = ClientSetup.trace();
+        if (trace != null) {
+            rating(trace, "armor", raw.armor, !choice.replaceArmor ? Display.ORIGINAL : armor ? Display.BARS : Display.HIDDEN,
+                    potionCore.present && !potionCore.verified ? Reason.UNVERIFIED
+                            : armor && !choice.replaceArmor ? Reason.ORIGINAL : null);
+            rating(trace, "toughness", raw.toughness, showToughness ? Display.BARS : Display.HIDDEN,
+                    potionCore.present && !potionCore.verified ? Reason.UNVERIFIED : null);
+            rating(trace, "magic_shielding", raw.shielding, choice.drawShield ? Display.BARS
+                            : choice.suppressShield ? Display.HIDDEN : Display.ORIGINAL,
+                    !potionCore.present ? Reason.MOD_MISSING : !potionCore.verified ? Reason.UNVERIFIED
+                            : choice.missingAnchor ? Reason.NO_ANCHOR : null);
+        }
+    }
+
+    void inventory(HudTrace trace) {
+        String id = "justsomebars:magic_shielding";
+        if (!trace.rows.containsKey(id)) {
+            trace.record(id, "potioncore", Reading.ABSENT, null, HudTrace.Rule.UNKNOWN,
+                    !potionCore.present ? Reason.MOD_MISSING : !potionCore.verified ? Reason.UNVERIFIED : Reason.NO_FRAME);
+        }
+    }
+
+    private void rating(HudTrace trace, String name, Double value, Display owner, Reason issue) {
+        String id = "justsomebars:" + name;
+        boolean always = layout.always(id);
+        Reason state = owner == Display.ORIGINAL ? Reason.ORIGINAL : owner == Display.HIDDEN ? Reason.HIDDEN
+                : value == null ? Reason.ABSENT : !always && value == 0 ? Reason.ZERO : Reason.UNKNOWN;
+        trace.record(id, name.equals("magic_shielding") ? "potioncore" : "minecraft",
+                value == null ? Reading.ABSENT : Reading.number(value), owner,
+                always ? HudTrace.Rule.ALWAYS : HudTrace.Rule.HIDE_ZERO, issue == null ? state : issue);
     }
 
     private void reserve(RenderGameOverlayEvent event, boolean nativePass) {
@@ -136,6 +170,12 @@ public final class DefenseOverlay {
         reserved = false;
         try {
             row.draw(layout.active().frame, event.getResolution().getScaleFactor());
+            HudTrace trace = ClientSetup.trace();
+            if (trace != null) {
+                if (ratings.armor != null) trace.drawn("justsomebars:armor");
+                if (ratings.toughness != null) trace.drawn("justsomebars:toughness");
+                if (ratings.shielding != null) trace.drawn("justsomebars:magic_shielding");
+            }
         } catch (RuntimeException failure) {
             restoreNative(failure);
         }

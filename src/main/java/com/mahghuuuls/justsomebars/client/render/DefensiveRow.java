@@ -102,7 +102,8 @@ public final class DefensiveRow {
                 x += size + 1;
             }
             HudDrawing.drawValue(mc.fontRenderer, plan.text, x, bottom - height, plan.labelWidth, height,
-                    scale, plan.rawWidth, 1, plan.scale);
+                    scale, plan.rawWidth, 1, plan.scale,
+                    com.mahghuuuls.justsomebars.client.ClientSetup.currentLayout().styles.colors(entry.id).text);
         }
     }
 }

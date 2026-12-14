@@ -21,6 +21,8 @@ public final class SurvivalLayout {
     public HudGroups groups = new HudGroups();
     private final Map<String, Display> owners = new HashMap<>();
     private final Map<String, Boolean> hideFull = new HashMap<>();
+    private final Map<String, FeedbackPolicy> feedback = new HashMap<>();
+    private final Set<String> always = new java.util.HashSet<>();
     private Set<String> known;
     private int revision;
     private Stack active;
@@ -31,6 +33,9 @@ public final class SurvivalLayout {
         groups = new HudGroups();
         owners.clear();
         hideFull.clear();
+        always.clear();
+        feedback.clear();
+        effects.reset();
         overrides.clear();
         presentation.reset();
         styles.resetPreferences();
@@ -51,9 +56,19 @@ public final class SurvivalLayout {
     }
     public void hideFull(String id, boolean hide) { hideFull.put(id, hide); }
 
-    FeedbackPolicy policy(Entry entry) {
+    public void always(String id, boolean value) {
+        if (value) always.add(id);
+        else always.remove(id);
+    }
+
+    public boolean always(String id) { return always.contains(id); }
+
+    public void feedback(String id, FeedbackPolicy choice) { feedback.put(id, choice); }
+
+    public FeedbackPolicy policy(Entry entry) {
+        FeedbackPolicy f = feedback.getOrDefault(entry.id, FeedbackPolicy.DEFAULT);
         return new FeedbackPolicy(owner(entry.id, Display.BARS), hideFull.getOrDefault(entry.id, entry.hideWhenFull),
-                true, true, true, 1);
+                f.flash, f.pulse, f.fade, f.intensity);
     }
 
     public Stack active() { return active; }
@@ -73,8 +88,10 @@ public final class SurvivalLayout {
     public void hunger(Display choice) { hunger = Objects.requireNonNull(choice); }
     public void air(Display choice) { air = Objects.requireNonNull(choice); }
 
+    public Spacing spacingFor(String id) { return overrides.getOrDefault(id, spacing); }
+
     public boolean reserves(String id, boolean recommendation) {
-        switch (overrides.getOrDefault(id, spacing)) {
+        switch (spacingFor(id)) {
             case FIXED: return true;
             case COMPACT: return false;
             default: return recommendation;
@@ -149,11 +166,11 @@ public final class SurvivalLayout {
 
         public boolean suppressAir(boolean underwater) {
             // Hidden must suppress vanilla even if the reader was disabled by a previous fault.
-            return airOwner == Display.HIDDEN || (airOwner == Display.BARS && (breath < 300 || underwater));
+            return airOwner == Display.HIDDEN || (airOwner == Display.BARS && (breath < 300 || underwater || always(AIR)));
         }
 
         public void airPass(java.util.function.Supplier<Integer> airWidth) {
-            if (airOwner != Display.BARS || (breath == 300 && !reserves(AIR, false))) return;
+            if (airOwner != Display.BARS || (breath == 300 && !always(AIR) && !reserves(AIR, false))) return;
             addRight(AIR, Integer.MAX_VALUE, airWidth.get());
         }
 

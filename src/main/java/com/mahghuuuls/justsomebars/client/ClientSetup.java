@@ -20,6 +20,13 @@ public final class ClientSetup {
     static final SurvivalLayout LAYOUT = new SurvivalLayout();
 
     static HudFiles files;
+    static ProviderOverlay providers;
+    private static DefenseOverlay defense;
+
+    static void inventory(com.mahghuuuls.justsomebars.core.HudTrace trace) {
+        providers.inventory(trace);
+        defense.inventory(trace);
+    }
 
     private ClientSetup() {}
 
@@ -28,7 +35,12 @@ public final class ClientSetup {
         return screen instanceof LayoutScreen ? (LayoutScreen) screen : null;
     }
 
-    static SurvivalLayout currentLayout() {
+    static com.mahghuuuls.justsomebars.core.HudTrace trace() {
+        LayoutScreen screen = editor();
+        return screen == null ? null : screen.trace();
+    }
+
+    public static SurvivalLayout currentLayout() {
         return editor() == null ? LAYOUT : editor().preview();
     }
 
@@ -37,9 +49,9 @@ public final class ClientSetup {
                 message -> LogManager.getLogger("justsomebars").warn(message));
         files.load().apply(LAYOUT);
         EditorAccess.register();
-        ProviderOverlay providers = new ProviderOverlay(LAYOUT);
+        providers = new ProviderOverlay(LAYOUT);
         HealthOverlay overlay = new HealthOverlay(providers::session);
-        DefenseOverlay defense = new DefenseOverlay(LAYOUT);
+        defense = new DefenseOverlay(LAYOUT);
         MinecraftForge.EVENT_BUS.register(overlay);
         MinecraftForge.EVENT_BUS.register(defense);
         MinecraftForge.EVENT_BUS.register(providers);

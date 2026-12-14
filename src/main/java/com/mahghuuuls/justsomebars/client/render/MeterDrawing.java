@@ -51,7 +51,7 @@ public final class MeterDrawing {
     }
 
     public static String effective(Kind kind, String entry) {
-        return textures.resolver.effective(kind, entry);
+        return textures.resolver.effective(kind, entry, textures.preferences());
     }
 
     private static final class Cache {
@@ -83,6 +83,11 @@ public final class MeterDrawing {
         }
     }
 
+    public static int background(Entry entry) {
+        return entry == HEALTH ? 0xff401e23 : entry == FOOD ? 0xff402616
+                : entry == AIR ? 0xff133249 : 0xff192135;
+    }
+
     public static MeterPlan measure(Entry entry, Reading r, Spec settings, int scale, int space) {
         return CACHE.computeIfAbsent(entry, Cache::new).measure(entry, r, settings, scale, space,
                 Minecraft.getMinecraft().fontRenderer);
@@ -112,8 +117,7 @@ public final class MeterDrawing {
                         top + (plan.height - plan.iconSize + 1) / 2, plan.iconSize);
             }
             if (plan.mode != Mode.VALUE) {
-                int background = entry == HEALTH ? 0xff401e23 : entry == FOOD ? 0xff402616
-                        : entry == AIR ? 0xff133249 : 0xff192135;
+                int background = background(entry);
                 BarRenderer.draw(x, top, plan, entry, LabelFormat.fraction(reading), background, opacity,
                         effects, textures);
             }
@@ -124,7 +128,7 @@ public final class MeterDrawing {
             if (plan.text.isEmpty()) return;
             int labelX = plan.labelX(center, left);
             HudDrawing.drawValue(mc.fontRenderer, plan.text, labelX, top, plan.labelWidth, plan.height,
-                    scale, plan.rawWidth, opacity, plan.scale, textures.book.colors(entry.id).text);
+                    scale, plan.rawWidth, opacity, plan.scale, textures.preferences().colors(entry.id).text);
         });
     }
 
@@ -144,7 +148,7 @@ public final class MeterDrawing {
                         badge.iconSize);
             }
             HudDrawing.drawValue(mc.fontRenderer, badge.text, left, y, badge.labelWidth, badge.labelHeight,
-                    scale, badge.rawWidth, 1, badge.scale, textures.book.colors(BONUS.id).text);
+                    scale, badge.rawWidth, 1, badge.scale, textures.preferences().colors(BONUS.id).text);
         });
     }
 

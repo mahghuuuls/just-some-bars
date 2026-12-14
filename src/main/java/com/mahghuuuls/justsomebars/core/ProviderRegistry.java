@@ -78,6 +78,8 @@ public final class ProviderRegistry extends Hud {
         install();
     }
 
+    public java.util.Set<String> registered() { return java.util.Collections.unmodifiableSet(slots.keySet()); }
+
     public boolean foodClaimed() { return food != null; }
 
     @Override protected FoodClaim acquireFood(String source) {
@@ -126,12 +128,18 @@ public final class ProviderRegistry extends Hud {
     }
 
     public void clearFrame() {
-        for (Slot slot : frame) slot.row = null;
+        for (Slot slot : frame) {
+            slot.row = slot.projected = null;
+            slot.effective = null;
+            if (!slot.disabled) slot.failure = null;
+        }
         frame = Collections.emptyList();
         capturing = false;
     }
 
-    public void capture() {
+    public void capture() { capture(layout); }
+
+    public void capture(SurvivalLayout rendering) {
         clearFrame();
         if (!current.getAsBoolean()) return;
         capturing = true;
@@ -143,7 +151,33 @@ public final class ProviderRegistry extends Hud {
         frame = ordered;
         Object identity = session.get();
         long now = clock.getAsLong();
-        for (Slot slot : frame) slot.sample(identity, now);
+        for (Slot slot : frame) slot.sample(identity, now, rendering);
+    }
+
+    public void inventory(HudTrace trace) {
+        for (Slot slot : slots.values()) {
+            if (!trace.rows.containsKey(slot.entry.id)) {
+                trace.record(slot.entry.id, slot.source, Reading.ABSENT, null, HudTrace.Rule.UNKNOWN, HudTrace.Reason.NO_FRAME);
+            }
+        }
+    }
+
+    /** Inspect the current capture only, including failed and unavailable registrations. */
+    public void observe(HudTrace trace, SurvivalLayout rendering) {
+        for (Slot slot : capturing ? frame : slots.values()) {
+            if (slot.row == null) {
+                trace.record(slot.entry.id, slot.source, Reading.ABSENT, Registration.Display.ORIGINAL,
+                        HudTrace.Rule.UNKNOWN, slot.failure == null ? HudTrace.Reason.NO_FRAME : slot.failure);
+                trace.rows.get(slot.entry.id).requested = slot.effective == null ? null : slot.effective.owner;
+            } else {
+                trace.provider(slot.source, slot.presented(), slot.effective, slot.display(), rendering.pending(slot.entry.id));
+            }
+        }
+    }
+
+    public void describe(java.util.function.BiConsumer<Entry, Reading> consumer) {
+        for (Slot slot : slots.values()) consumer.accept(slot.entry,
+                slot.row == null ? Reading.ABSENT : slot.row.reading);
     }
 
     /** Null means no snapshot for this session, including a failed reader. */
@@ -162,7 +196,8 @@ public final class ProviderRegistry extends Hud {
         for (Slot slot : frame) {
             if (slot.display() == Registration.Display.BARS) {
                 try {
-                    stack.place(project.apply(slot.row), measure);
+                    slot.projected = project.apply(slot.row);
+                    stack.place(slot.projected, measure);
                 } catch (RuntimeException | LinkageError failure) {
                     slot.fail("measuring", failure);
                 }
@@ -171,19 +206,24 @@ public final class ProviderRegistry extends Hud {
     }
 
     public void draw(java.util.function.Consumer<ProviderRow> render) {
+        draw(render, null, layout);
+    }
+
+    public void draw(java.util.function.Consumer<ProviderRow> render, HudTrace trace, SurvivalLayout rendering) {
         try {
             for (Slot slot : frame) {
                 if (slot.display() != Registration.Display.BARS) continue;
                 try {
-                    render.accept(slot.row);
+                    render.accept(slot.presented());
                 } catch (RuntimeException | LinkageError failure) {
                     slot.disabled = true;
                     slot.fail("drawing", failure);
                 }
             }
         } finally {
+            if (trace != null) observe(trace, rendering);
             capturing = false;
-            for (Slot slot : frame) if (slot.released) slot.row = null;
+            for (Slot slot : frame) if (slot.released) slot.row = slot.projected = null;
         }
     }
 
@@ -191,13 +231,17 @@ public final class ProviderRegistry extends Hud {
         final String source;
         final Entry entry;
         final Supplier<Reading> reader;
-        ProviderRow row;
+        ProviderRow row, projected;
+
+        ProviderRow presented() { return projected == null ? row : projected; }
         Display owner = Display.ORIGINAL;
         Object identity;
         final MeterEffects.Clock trail;
         FeedbackTimeline timeline = new FeedbackTimeline();
         boolean released;
         boolean disabled;
+        FeedbackPolicy effective;
+        HudTrace.Reason failure;
         boolean reported;
 
         Slot(String source, Entry entry, Supplier<Reading> reader) {
@@ -252,13 +296,21 @@ public final class ProviderRegistry extends Hud {
             };
         }
 
-        void sample(Object token, long now) {
+        void sample(Object token, long now, SurvivalLayout rendering) {
             if (disabled) return;
             try {
                 bind(token);
                 FeedbackPolicy settings = policy();
-                owner = settings.owner;
+                effective = settings;
+                if (rendering != layout) effective = rendering.policy(entry);
+                owner = effective.owner;
                 Reading reading = Objects.requireNonNull(reader.get(), "null HUD reading");
+                if (rendering != layout) {
+                    FeedbackPolicy preview = effective;
+                    row = new FeedbackTimeline().project(new ProviderRow(entry, reading, MeterEffects.Frame.NONE),
+                            now, preview, rendering.effects.preset());
+                    return;
+                }
                 Entry.Mode mode = MeterPlan.resolve(entry, reading, layout.presentation.get(entry.id));
                 MeterEffects.Frame effects = trail.sample(token, reading,
                         owner == Display.BARS && mode != Entry.Mode.VALUE, reading.recommendTrail, now);
@@ -269,7 +321,9 @@ public final class ProviderRegistry extends Hud {
         }
 
         void fail(String operation, Throwable failure) {
-            row = null;
+            row = projected = null;
+            this.failure = disabled ? HudTrace.Reason.DRAW_FAILED : operation.equals("measuring")
+                    ? HudTrace.Reason.MEASURE_FAILED : HudTrace.Reason.READ_FAILED;
             cancel();
             if (!reported || disabled) report.accept("Failed " + operation + " " + entry.id + " from " + source, failure);
             reported = true;
@@ -290,7 +344,7 @@ public final class ProviderRegistry extends Hud {
                 layout.groups.forget(entry.id);
             }
             released = true;
-            if (!capturing) row = null;
+            if (!capturing) row = projected = null;
         }
     }
 }

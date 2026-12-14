@@ -26,7 +26,11 @@ final class TextureResolver<T> {
     }
 
     public String effective(Kind kind, String entry) {
-        String id = book.selected(kind, entry);
+        return effective(kind, entry, book);
+    }
+
+    String effective(Kind kind, String entry, StyleBook preferences) {
+        String id = preferences.selected(kind, entry);
         Style style = book.find(kind, id);
         if (style != null && (style.texture == null || texture(style) != null)) return id;
         Style classic = book.find(kind, StyleBook.CLASSIC);
@@ -34,7 +38,11 @@ final class TextureResolver<T> {
     }
 
     T resolve(Kind kind, String entry) {
-        String id = effective(kind, entry);
+        return resolve(kind, entry, book);
+    }
+
+    T resolve(Kind kind, String entry, StyleBook preferences) {
+        String id = effective(kind, entry, preferences);
         if (id == null || id.equals(StyleBook.BORDERLESS)) return null;
         return texture(book.find(kind, id));
     }

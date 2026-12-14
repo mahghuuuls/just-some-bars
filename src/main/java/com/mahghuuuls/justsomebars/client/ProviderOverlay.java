@@ -4,6 +4,7 @@ import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.api.v1.Entry;
 import com.mahghuuuls.justsomebars.client.editor.LayoutScreen;
 import com.mahghuuuls.justsomebars.core.MeterPlan;
+import com.mahghuuuls.justsomebars.core.MeterEffects;
 import com.mahghuuuls.justsomebars.core.ProviderRow;
 import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
@@ -12,6 +13,8 @@ import com.mahghuuuls.justsomebars.core.SurvivalMeter;
 import net.minecraft.block.material.Material;
 import com.mahghuuuls.justsomebars.client.render.MeterDrawing;
 import com.mahghuuuls.justsomebars.core.ProviderRegistry;
+import com.mahghuuuls.justsomebars.core.HudTrace;
+import com.mahghuuuls.justsomebars.core.HudTrace.Reason;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
@@ -36,6 +39,11 @@ public final class ProviderOverlay {
     private final Minecraft mc = Minecraft.getMinecraft();
     private final ProviderRegistry registry;
     private Object token;
+    private final java.util.Set<String> checked = new java.util.HashSet<>();
+
+    void inventory(HudTrace trace) { registry.inventory(trace); }
+
+    java.util.Set<String> registered() { return registry.registered(); }
     private EntityPlayerSP sessionPlayer;
     private WorldClient world;
     private NetHandlerPlayClient connection;
@@ -46,6 +54,9 @@ public final class ProviderOverlay {
     private final String jafs;
     private SurvivalLayout.Stack stack;
     private boolean underwater;
+    private SurvivalLayout clockLayout;
+    private int clockRevision;
+    private MeterEffects.Clock hungerTrail, airTrail;
     private ScaledResolution screen;
     private final SurvivalMeter food = meter("hunger");
     private final SurvivalMeter air = meter("air");
@@ -95,6 +106,19 @@ public final class ProviderOverlay {
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
         session();
+        if (mc.player != null && event.phase == TickEvent.Phase.END) {
+            java.util.List<String> pending = null;
+            for (String id : registered()) {
+                if (ClientSetup.LAYOUT.pending(id) && checked.add(id)) {
+                    if (pending == null) pending = new java.util.ArrayList<>();
+                    pending.add(id);
+                }
+            }
+            if (pending != null && ClientSetup.files.firstNotice(pending)) {
+                mc.player.sendStatusMessage(new net.minecraft.util.text.TextComponentString(
+                        "Just Some Bars: New entries waiting in /jsb > Defaults"), false);
+            }
+        }
         if (player != null && !current()) {
             player = null;
             registry.clearFrame();
@@ -110,7 +134,12 @@ public final class ProviderOverlay {
             layout = editor == null ? ClientSetup.LAYOUT : editor.preview();
             layout.clearFrame();
             screen = event.getResolution();
-            registry.capture();
+            registry.capture(layout);
+            if (editor != null) {
+                editor.foodClaimed(jafs != null || registry.foodClaimed());
+                registry.describe(editor::describe);
+                if (editor.trace() != null && !current()) registry.observe(editor.trace(), layout);
+            }
             if (current()) {
                 underwater = false;
                 Integer breath = air.read(() -> {
@@ -118,19 +147,37 @@ public final class ProviderOverlay {
                     underwater = value >= 300 && player.isInsideOfMaterial(Material.WATER);
                     return value;
                 });
-                stack = layout.begin(GuiIngameForge.right_height, jafs, registry.foodClaimed(),
-                        food.read(() -> editor == null ? player.getFoodStats().getFoodLevel()
-                                : editor.value(player.getFoodStats().getFoodLevel(), 20)),
+                Integer meal = food.read(() -> editor == null ? player.getFoodStats().getFoodLevel()
+                        : editor.value(player.getFoodStats().getFoodLevel(), 20));
+                stack = layout.begin(GuiIngameForge.right_height, jafs, registry.foodClaimed(), meal,
                         editor == null || breath == null ? breath : Integer.valueOf(editor.air(breath)));
+                HudTrace trace = ClientSetup.trace();
+                if (trace != null) {
+                    boolean claimed = jafs != null || registry.foodClaimed();
+                    trace.record(SurvivalLayout.HUNGER, "minecraft", meal == null ? Reading.ABSENT
+                            : Reading.resource(stack.food, 20), stack.foodOwner, HudTrace.Rule.AVAILABLE,
+                            claimed ? Reason.FOOD_CLAIM : state(stack.foodOwner, meal));
+                    boolean hideFull = !layout.always(SurvivalLayout.AIR);
+                    trace.record(SurvivalLayout.AIR, "minecraft", breath == null ? Reading.ABSENT
+                            : Reading.resource(stack.breath, 300), stack.airOwner, hideFull ? HudTrace.Rule.HIDE_FULL : HudTrace.Rule.ALWAYS,
+                            stack.airOwner == Display.BARS && hideFull && stack.breath == 300 ? Reason.FULL
+                                    : state(stack.airOwner, breath));
+                }
             }
             return;
         }
         if (stack == null || !current()) return;
         if (event.getType() == FOOD) {
             stack.foodPass(event.isCanceled(), GuiIngameForge.right_height);
+            if (event.isCanceled() && ClientSetup.trace() != null && stack.foodOwner == Display.BARS) {
+                ClientSetup.trace().result(SurvivalLayout.HUNGER, Reason.CANCELED);
+            }
             if (stack.foodOwner != Display.ORIGINAL) event.setCanceled(true);
         } else if (event.getType() == AIR) {
             reserve(!event.isCanceled());
+            if (event.isCanceled() && ClientSetup.trace() != null && stack.airOwner == Display.BARS) {
+                ClientSetup.trace().result(SurvivalLayout.AIR, Reason.CANCELED);
+            }
             if (stack.suppressAir(underwater)) {
                 event.setCanceled(true);
             }
@@ -138,6 +185,12 @@ public final class ProviderOverlay {
             reserve(false);
             if (!event.isCanceled()) clearChat((RenderGameOverlayEvent.Chat) event);
         }
+    }
+
+    private static Reason state(Display owner, Integer value) {
+        if (value == null) return Reason.READ_FAILED;
+        if (owner == Display.HIDDEN) return Reason.HIDDEN;
+        return owner == Display.ORIGINAL ? Reason.ORIGINAL : Reason.UNKNOWN;
     }
 
     private int width(Entry entry, Reading reading) {
@@ -177,23 +230,45 @@ public final class ProviderOverlay {
             registry.clearFrame();
             return;
         }
+        if (clockLayout != layout || clockRevision != layout.revision()) {
+            clockLayout = layout;
+            clockRevision = layout.revision();
+            hungerTrail = layout.effects.new Clock(SurvivalLayout.HUNGER);
+            airTrail = layout.effects.new Clock(SurvivalLayout.AIR);
+        }
         Box foodBox = stack.frame.box(SurvivalLayout.HUNGER);
+        long now = System.nanoTime() / 1_000_000L;
+        Object scope = session();
+        Reading hunger = Reading.resource(stack.food, 20);
+        Reading breath = Reading.resource(stack.breath, 300);
+        MeterEffects.Frame hungerVisual = hungerTrail.sample(scope, hunger, foodBox != null
+                && layout.presentation.get(SurvivalLayout.HUNGER).mode != Entry.Mode.VALUE, false, now);
+        // A hidden full air row still supplies the starting level for the first underwater loss.
+        MeterEffects.Frame airVisual = airTrail.sample(scope, breath, stack.airOwner == Display.BARS
+                && layout.presentation.get(SurvivalLayout.AIR).mode != Entry.Mode.VALUE, false, now);
+        HudTrace trace = ClientSetup.trace();
         if (foodBox != null) {
-            food.draw(() -> MeterDrawing.draw(MeterDrawing.FOOD, Reading.resource(stack.food, 20),
-                    layout.presentation.get(MeterDrawing.FOOD.id), foodBox, screen, 1, 0));
+            food.draw(() -> {
+                MeterDrawing.draw(MeterDrawing.FOOD, hunger,
+                        layout.presentation.get(MeterDrawing.FOOD.id), foodBox, screen, 1, 0, hungerVisual);
+                if (trace != null) trace.drawn(SurvivalLayout.HUNGER);
+            });
         }
         Box airBox = stack.frame.box(SurvivalLayout.AIR);
-        if (airBox != null && stack.breath < 300) {
-            air.draw(() -> MeterDrawing.draw(MeterDrawing.AIR, Reading.resource(stack.breath, 300),
-                    layout.presentation.get(MeterDrawing.AIR.id), airBox, screen, 1, 0));
+        if (airBox != null && (stack.breath < 300 || layout.always(SurvivalLayout.AIR))) {
+            air.draw(() -> {
+                MeterDrawing.draw(MeterDrawing.AIR, breath,
+                        layout.presentation.get(MeterDrawing.AIR.id), airBox, screen, 1, 0, airVisual);
+                if (trace != null) trace.drawn(SurvivalLayout.AIR);
+            });
         }
-        registry.draw(captured -> {
-            ProviderRow row = editor == null ? captured : editor.sample(captured);
+        registry.draw(row -> {
             Box box = stack.frame.box(row.entry.id);
             if (box == null || row.opacity <= 0) return;
             MeterDrawing.draw(row.entry, row.reading, layout.presentation.get(row.entry.id),
                     box, screen, row.opacity, row.highlight, row.effects);
-        });
+            if (trace != null) trace.drawn(row.entry.id);
+        }, trace, layout);
         stack = null;
     }
 }

@@ -37,55 +37,85 @@ public final class LayoutScreen extends GuiScreen {
     private final Map<String, String> labels = new HashMap<>();
     private final GuiTextField[] fields = new GuiTextField[FIELDS.length];
     private String selected = MeterDrawing.HEALTH.id;
-    private boolean flip, inspect, reorder, diagnostics, all, global, bottom;
-    private int percent, left, top, focus = -1;
+    private boolean flip, inspect, reorder, all, global, bottom;
+    private int percent = -1, left, top, focus = -1;
     private String error = "", warning = "";
     private HudGroups.Frame frame;
     private List<String> entries = new ArrayList<>();
+    private final AppearancePanel appearance;
+    private final DefaultsPanel defaults;
+    private final DiagnosticsPanel diagnostics;
+
+    public com.mahghuuuls.justsomebars.core.HudTrace trace() { return diagnostics.trace(); }
     private Drag drag;
     private boolean fieldEdited;
 
-    public LayoutScreen(GuiScreen parent, HudFiles files, SurvivalLayout live, boolean diagnostics) {
+    public LayoutScreen(GuiScreen parent, HudFiles files, SurvivalLayout live, boolean direct, java.util.Set<String> registered,
+                        java.util.function.Consumer<String> clipboard,
+                        java.util.function.Consumer<com.mahghuuuls.justsomebars.core.HudTrace> inventory) {
         this.parent = parent;
         this.live = live;
-        this.diagnostics = diagnostics;
         this.draft = new LayoutDraft(files);
+        diagnostics = new DiagnosticsPanel(draft, files.problems(), clipboard, inventory);
+        if (direct) diagnostics.show(selected);
+        sides.put(MeterDrawing.FOOD.id, MeterDrawing.FOOD.side);
+        sides.put(MeterDrawing.AIR.id, MeterDrawing.AIR.side);
+        defaults = new DefaultsPanel(draft, registered, id -> {
+            if (sides.containsKey(id) || id.startsWith("justsomebars:")) return groupOf(id);
+            return null;
+        });
+        appearance = new AppearancePanel(draft, live.styles);
         if (parent != null) percent = 50;
     }
 
     public SurvivalLayout preview() { return draft.preview; }
 
+    public void foodClaimed(boolean claimed) { appearance.foodClaimed = claimed; }
+    public void shieldAvailable(boolean available) { appearance.shieldAvailable = available; }
+    public void describe(Entry entry, Reading value) {
+        labels.put(entry.id, entry.label);
+        sides.put(entry.id, entry.side);
+        appearance.describe(entry, value);
+    }
+
+    private void cycleLevel() {
+        percent = percent < 0 ? 0 : percent == 100 ? (mc.player == null ? 0 : -1) : percent + 25;
+    }
+
     public int value(int real, int max) {
-        return percent == 0 ? real : Math.round(max * (percent / 100F));
+        return percent < 0 ? real : Math.round(max * (percent / 100F));
     }
 
     public int air(int real) {
         if (real >= 300 && !all) return real;
-        return real >= 300 && percent == 0 ? 150 : value(real, 300);
+        return real >= 300 && percent < 0 ? 150 : value(real, 300);
     }
 
     public HealthFrame sample(HealthFrame real) {
-        if (!all && percent == 0) return real;
+        if (!all && percent < 0) return real;
         float max = (float) real.reading().high;
-        return HealthFrame.capture(real.owner, percent == 0 ? real.current : max * percent / 100,
+        return HealthFrame.capture(real.owner, percent < 0 ? real.current : max * percent / 100,
                 max, all && real.absorption == 0 ? 4 : real.absorption);
     }
 
     public ProviderRow sample(ProviderRow row) {
         Reading r = row.reading;
-        if (r.state != Reading.State.AVAILABLE || (!all && row.opacity <= 0)
-                || percent == 0 && row.opacity > 0) return row;
-        double ratio = (percent == 0 ? 50 : percent) / 100.0;
+        if (r.state != Reading.State.AVAILABLE || (!all && row.opacity <= 0)) return row;
+        double ratio = (percent < 0 ? 50 : percent) / 100.0;
         double amount = r.low + ratio * (r.high - r.low);
-        if (r.range == Reading.Range.NONE) return row.sample(Reading.number(r.value * ratio));
-        return row.sample(r.range == Reading.Range.MAXIMUM ? Reading.resource(amount, r.high)
-                : Reading.scaled(amount, r.low, r.high));
+        Reading shown = r;
+        if (r.range != Reading.Range.NONE && (percent >= 0 || row.opacity <= 0)) {
+            shown = r.range == Reading.Range.MAXIMUM ? Reading.resource(amount, r.high)
+                    : Reading.scaled(amount, r.low, r.high);
+            shown = shown.withThreshold(r.threshold, r.markerRgb);
+        }
+        return row.sample(shown, appearance.marker(row.entry, shown));
     }
 
     public void record(Entry entry, MeterPlan plan) {
         sides.put(entry.id, entry.side);
         labels.put(entry.id, entry.label);
-        if (plan.textOverflow) warning = "Text too large for " + entry.label;
+        if (plan.textOverflow) warning = "Widen " + entry.label + " or reduce Text %.";
         else if (plan.iconOverlap) warning = "Icon overlaps row on " + entry.label;
     }
 
@@ -94,7 +124,8 @@ public final class LayoutScreen extends GuiScreen {
     @Override public void initGui() {
         Keyboard.enableRepeatEvents(true);
         left = (width - 308) / 2;
-        top = bottom ? height - 148 : 4;
+        top = bottom ? height - 139 : 23;
+        appearance.init(left, top);
         buttonList.clear();
         button(0, 0, 94, "");
         button(96, 0, 86, "");
@@ -108,14 +139,14 @@ public final class LayoutScreen extends GuiScreen {
             fields[i] = new GuiTextField(i, fontRenderer, left + 1 + x, top + 56, i < 2 ? 46 : 40, 16);
             fields[i].setMaxStringLength(i < 2 ? 6 : 5);
         }
-        button(0, 76, 98, "");
-        button(100, 76, 116, "");
-        button(218, 76, 90, "");
-        button(0, 98, 48, "Undo");
-        button(50, 98, 48, "Redo");
-        button(100, 98, 82, "Reset all");
-        button(184, 98, 60, "Discard");
-        button(246, 98, 62, "Save");
+        button(0, 75, 98, "");
+        button(100, 75, 116, "");
+        button(218, 75, 90, "");
+        button(0, 96, 48, "Undo");
+        button(50, 96, 48, "Redo");
+        button(100, 96, 82, "Defaults");
+        button(184, 96, 60, "Discard");
+        button(246, 96, 62, "Save");
         focus = -1;
         sync();
     }
@@ -165,12 +196,12 @@ public final class LayoutScreen extends GuiScreen {
             case 4: anchor(Anchor.values()[(g.anchor.ordinal() + 1) % Anchor.values().length]); break;
             case 5: global = !global; break;
             case 6: all = !all; break;
-            case 7: percent = percent == 75 ? (mc.player == null ? 25 : 0) : percent + 25; break;
-            case 8: diagnostics = !diagnostics; break;
+            case 7: cycleLevel(); break;
+            case 8: diagnostics.show(selected); break;
             case 9: reorder = !reorder; break;
             case 10: draft.undo(); break;
             case 11: draft.redo(); break;
-            case 12: draft.reset(); break;
+            case 12: defaults.show(selected, label(selected)); break;
             case 13: mc.displayGuiScreen(parent); return;
             case 14:
                 try {
@@ -233,6 +264,17 @@ public final class LayoutScreen extends GuiScreen {
     }
 
     @Override protected void keyTyped(char c, int key) {
+        if (diagnostics.open) {
+            if (key == Keyboard.KEY_ESCAPE) diagnostics.back();
+            return;
+        }
+        if (defaults.open) {
+            if (key == Keyboard.KEY_ESCAPE) defaults.back();
+            return;
+        }
+        if (appearance.key(c, key)) return;
+        if (key != Keyboard.KEY_LEFT && key != Keyboard.KEY_RIGHT && key != Keyboard.KEY_UP
+                && key != Keyboard.KEY_DOWN) draft.finishNudge();
         if (focus >= 0) {
             if (key == Keyboard.KEY_ESCAPE) unfocus();
             else if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) commitField();
@@ -252,11 +294,10 @@ public final class LayoutScreen extends GuiScreen {
         if (drag != null) return;
         if (key == Keyboard.KEY_SPACE && !Keyboard.isRepeatEvent()) inspect = !inspect;
         if (inspect) return;
-        Group g = position();
         int dx = (key == Keyboard.KEY_LEFT ? -1 : key == Keyboard.KEY_RIGHT ? 1 : 0);
         int dy = (key == Keyboard.KEY_UP ? -1 : key == Keyboard.KEY_DOWN ? 1 : 0);
         if (dx != 0 || dy != 0) {
-            move(g.anchor, g.growth, g.x + dx, g.y + dy);
+            draft.nudge(group(), dx, dy);
             sync();
         }
     }
@@ -270,7 +311,24 @@ public final class LayoutScreen extends GuiScreen {
     }
 
     @Override protected void mouseClicked(int x, int y, int button) throws IOException {
-        if (inspect || button != 0) return;
+        if (diagnostics.open) {
+            diagnostics.click(x, y, button);
+            return;
+        }
+        if (defaults.open) {
+            defaults.click(x, y, button);
+            sync();
+            return;
+        }
+        draft.finishNudge();
+        if (inspect) return;
+        if (button == 0 && y >= top - 22 && y < top && !commitField()) return;
+        if (appearance.click(x, y, button)) {
+            error = "";
+            sync();
+            return;
+        }
+        if (button != 0) return;
         if (buttonList.get(13).mousePressed(mc, x, y)) {
             super.mouseClicked(x, y, button);
             return;
@@ -278,7 +336,7 @@ public final class LayoutScreen extends GuiScreen {
         if (focus >= 0 && fields[focus].mouseClicked(x, y, button)) return;
         if (!commitField()) return;
         if (inside(x, y)) {
-            for (int i = 0; i < fields.length; i++) {
+            for (int i = 0; appearance.layout() && i < fields.length; i++) {
                 if (fields[i].mouseClicked(x, y, button)) {
                     focus = i;
                     fieldEdited = false;
@@ -304,7 +362,7 @@ public final class LayoutScreen extends GuiScreen {
     }
 
     private boolean inside(int x, int y) {
-        return x >= left - 4 && x < left + 312 && y >= top - 3 && y < top + 142;
+        return x >= left - 4 && x < left + 312 && y >= top - 3 && y < top + 135;
     }
 
     @Override protected void mouseReleased(int x, int y, int button) {
@@ -384,7 +442,7 @@ public final class LayoutScreen extends GuiScreen {
             outline(width / 2 - 91, height - 22, 182, 22, 0xffaaaaaa);
             drawCenteredString(fontRenderer, "Hotbar", width / 2, height - 15, 0xdddddd);
         }
-        if (percent == 0) percent = 50;
+        if (percent < 0) percent = 50;
         ScaledResolution resolution = new ScaledResolution(mc);
         SurvivalLayout.Stack stack = preview().begin(39, null, false, value(12, 20), air(300));
         frame = stack.frame;
@@ -393,7 +451,9 @@ public final class LayoutScreen extends GuiScreen {
                 Reading.resource(stack.breath, 300)};
         for (int i = 0; i < examples.length; i++) {
             Entry entry = examples[i];
-            if (entry == MeterDrawing.AIR && stack.breath == 300) continue;
+            if (preview().owner(entry.id, com.mahghuuuls.justsomebars.api.v1.Registration.Display.BARS)
+                    != com.mahghuuuls.justsomebars.api.v1.Registration.Display.BARS) continue;
+            if (entry == MeterDrawing.AIR && stack.breath == 300 && !preview().always(entry.id)) continue;
             Presentation.Spec spec = preview().presentation.get(entry.id);
             MeterPlan plan = MeterDrawing.measure(entry, values[i], spec, resolution.getScaleFactor(), width / 2);
             record(entry, plan);
@@ -424,7 +484,19 @@ public final class LayoutScreen extends GuiScreen {
                 || mc.player.isSpectator() || mc.gameSettings.hideGUI) samples();
         else frame = preview().active().frame;
         entries = frame.entries();
-        if (!entries.contains(selected) && !entries.isEmpty() && drag == null && focus < 0) {
+        if (diagnostics.open) {
+            boolean inWorld = mc.player != null && !mc.player.isCreative() && !mc.player.isSpectator()
+                    && !mc.gameSettings.hideGUI && preview().active() != null;
+            diagnostics.draw(left, top, x, y, ticks, all || percent >= 0, inWorld);
+            return;
+        }
+        if (defaults.open) {
+            defaults.draw(left, top, x, y, ticks);
+            String tip = defaults.hover();
+            if (tip != null) drawHoveringText(tip, x, y);
+            return;
+        }
+        if (appearance.layout() && !entries.contains(selected) && !entries.isEmpty() && drag == null && focus < 0) {
             selected = entries.get(0);
         }
         if (focus < 0) sync();
@@ -448,7 +520,14 @@ public final class LayoutScreen extends GuiScreen {
             warning = "";
             return;
         }
-        drawRect(left - 4, top - 3, left + 312, top + 142, 0xe0151515);
+        appearance.draw(selected, label(selected), all, percent, x, y, ticks, new AppearancePanel.Actions() {
+            public void select(String id) { selected = id; }
+            public void flip() { bottom = !bottom; initGui(); }
+            public void show() { all = !all; }
+            public void level() { cycleLevel(); }
+        });
+        for (int i = 0; i < 10; i++) buttonList.get(i).visible = appearance.layout();
+        if (appearance.layout()) drawRect(left - 4, top - 1, left + 312, top + 135, 0xe0151515);
         Group g = position();
         caption(0, "Row > " + label(selected));
         caption(1, "Join: " + group());
@@ -457,36 +536,41 @@ public final class LayoutScreen extends GuiScreen {
         caption(4, "Pin: " + g.anchor.name().toLowerCase(Locale.ROOT).replace('_', ' '));
         caption(5, global ? "Size: global" : "Size: row");
         caption(6, "Show all: " + (all ? "ON" : "OFF"));
-        caption(7, percent == 0 ? (all ? "Live + samples" : "Values: live") : "Bars at " + percent + "%");
-        caption(8, diagnostics ? "Back to layout" : "Diagnostics");
+        caption(7, percent < 0 ? (all ? "Live + samples" : "Values: live") : "Bars at " + percent + "%");
+        caption(8, "Diagnostics");
         caption(9, reorder ? "Drag: reorder" : "Drag: group");
-        buttonList.get(14).enabled = validField();
+        caption(14, draft.canUndo() ? "Save *" : "Save");
+        buttonList.get(14).enabled = validField() && appearance.valid();
         buttonList.get(10).enabled = draft.canUndo();
         buttonList.get(11).enabled = draft.canRedo();
-        for (int i = 0; i < fields.length; i++) {
+        for (int i = 0; appearance.layout() && i < fields.length; i++) {
             drawString(fontRenderer, FIELDS[i], fields[i].x, top + 45, 0xdddddd);
             fields[i].drawTextBox();
         }
         String hint = focus >= 0 ? fieldHint()
                 : reorder ? "Drag onto a row in this group. Space hides controls."
                 : "Drag to pins. Arrows nudge. Space hides controls.";
-        if (diagnostics) hint = "Diagnostics / " + width + " x " + height + " GUI px / " + entries.size() + " slots incl. reserved";
-        drawString(fontRenderer, hint, left, top + 121, 0xffffff);
+        if (!appearance.layout()) hint = appearance.hint();
+        drawString(fontRenderer, hint, left, top + 117, 0xffffff);
         String status = !error.isEmpty() ? error : warning;
+        String problem = appearance.problem();
+        if (problem != null) status = problem;
+        if (!appearance.layout() && status.isEmpty()) status = appearance.status(draft.canUndo());
         if (status.isEmpty()) {
             if (focus >= 2) status = "Enter sets size. Clear to inherit " + (global ? "defaults." : "the base size.");
             else if (all) status = (draft.canUndo() ? "Unsaved / " : "") + "Hidden values are samples.";
             else status = draft.canUndo() ? "Unsaved / Save applies the layout."
-                    : "HUD layout / Join moves a row. X, Y move its group.";
+                    : "Join moves a row. X and Y move its group.";
         }
-        drawString(fontRenderer, fontRenderer.trimStringToWidth(status, 306), left, top + 132,
-                !error.isEmpty() || !warning.isEmpty() ? 0xff7777 : 0x55ffff);
+        drawString(fontRenderer, fontRenderer.trimStringToWidth(status, 306), left, top + 126,
+                !error.isEmpty() || !warning.isEmpty() || problem != null ? 0xff7777 : 0x55ffff);
         warning = "";
         super.drawScreen(x, y, ticks);
         for (GuiButton b : buttonList) {
-            if (!b.isMouseOver()) continue;
+            if (!b.visible || !b.isMouseOver()) continue;
             if (!b.enabled) drawHoveringText(b.id == 10 ? "Edit the layout first."
                     : b.id == 11 ? "Undo an edit first." : "Fix the number or press Esc.", x, y);
+            else if (b.id == 12) drawHoveringText("Reset, lock, validate or export", x, y);
             else if (b.id == 0 && b.displayString.endsWith("...")) drawHoveringText(selected, x, y);
         }
     }

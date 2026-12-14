@@ -17,7 +17,7 @@ public final class HudGroups {
     public static final class Box {
         public final int left, bottom, width, height;
 
-        Box(int left, int bottom, int width, int height) {
+        public Box(int left, int bottom, int width, int height) {
             this.left = left;
             this.bottom = bottom;
             this.width = width;

@@ -35,7 +35,8 @@ public final class DefenseFrame {
     }
 
     DefenseFrame placed(SurvivalLayout layout) {
-        DefenseFrame shown = visible(false, false);
+        DefenseFrame shown = visible(layout.always("justsomebars:armor"), layout.always("justsomebars:toughness"),
+                layout.always("justsomebars:magic_shielding"));
         boolean a = armor != null && layout.reserves("justsomebars:armor", false);
         boolean t = toughness != null && layout.reserves("justsomebars:toughness", false);
         boolean s = shielding != null && layout.reserves("justsomebars:magic_shielding", false);

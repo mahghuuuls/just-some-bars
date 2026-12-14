@@ -19,12 +19,14 @@ import java.io.InputStream;
 
 /** Own the small validated textures so a broken replacement cannot poison the global texture cache. */
 final class StyleTextures {
-    final StyleBook book;
     final TextureResolver<DynamicTexture> resolver;
 
     StyleTextures(StyleBook book, IResourceManager manager) {
-        this.book = book;
         resolver = new TextureResolver<>(book, style -> load(manager, style));
+    }
+
+    StyleBook preferences() {
+        return com.mahghuuuls.justsomebars.client.ClientSetup.currentLayout().styles;
     }
 
     static ResourceLocation location(String texture) {

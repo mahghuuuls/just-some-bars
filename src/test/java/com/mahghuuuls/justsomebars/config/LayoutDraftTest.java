@@ -67,6 +67,27 @@ class LayoutDraftTest {
         assertEquals(Growth.DOWN, live.groups.get("right").growth);
     }
 
+    @Test void arrowBurstKeepsThePreviousDragAndOneRedo() {
+        LayoutDraft draft = new LayoutDraft(load());
+        draft.move("right", Anchor.TOP_LEFT, Growth.DOWN, 0, 0);
+        for (int i = 0; i < 300; i++) draft.nudge("right", 1, 0);
+        draft.nudge("right", 0, 1);
+        draft.undo();
+        assertEquals(0, draft.preview.groups.get("right").x);
+        assertEquals(0, draft.preview.groups.get("right").y);
+        draft.undo();
+        assertEquals(Anchor.HOTBAR_RIGHT, draft.preview.groups.get("right").anchor);
+        draft.redo();
+        draft.redo();
+        assertEquals(300, draft.preview.groups.get("right").x);
+        assertEquals(1, draft.preview.groups.get("right").y);
+        draft.nudge("right", -1, 0);
+        draft.finishNudge();
+        draft.nudge("right", -1, 0);
+        draft.undo();
+        assertEquals(299, draft.preview.groups.get("right").x);
+    }
+
     @Test void gestureHistoryAndCancel() {
         HudFiles files = load();
         LayoutDraft d = new LayoutDraft(files);
@@ -110,7 +131,7 @@ class LayoutDraftTest {
         LayoutDraft next = new LayoutDraft(load());
         assertEquals(20, next.preview.presentation.get("sample:mana").width);
         assertEquals(-2, next.preview.groups.get("right").y);
-        next.reset();
+        next.reset(LayoutDraft.Scope.EVERYTHING, "sample:mana", "right", id -> "right", true);
         assertEquals(80, next.preview.presentation.get("sample:mana").width);
         assertEquals(20, live.presentation.get("sample:mana").width);
         next.undo();

@@ -50,13 +50,31 @@ public final class MeterEffects {
     }
 
     private final Map<String, Trail> overrides = new HashMap<>();
+    private final Map<String, Boolean> enabled = new HashMap<>();
     private final Set<String> disabledMarkers = new HashSet<>();
     private Preset preset = Preset.NORMAL;
 
     public Preset preset() { return preset; }
-    void preset(Preset value) { preset = Objects.requireNonNull(value); }
+    void reset() {
+        overrides.clear();
+        enabled.clear();
+        disabledMarkers.clear();
+        preset = Preset.NORMAL;
+    }
+
+    public void preset(Preset value) { preset = Objects.requireNonNull(value); }
+
+    public boolean trailEnabled(String id, boolean recommended) {
+        return enabled.getOrDefault(id, recommended);
+    }
 
     public void trail(String id, Trail choice) {
+        configureTrail(id, choice == null ? null : Boolean.valueOf(choice != Trail.OFF), choice);
+    }
+
+    public void configureTrail(String id, Boolean use, Trail choice) {
+        if (use == null) enabled.remove(id);
+        else enabled.put(id, use);
         if (choice == null) overrides.remove(id);
         else overrides.put(id, choice);
     }
@@ -89,7 +107,7 @@ public final class MeterEffects {
             }
             double marker = Double.isNaN(r.threshold) || disabledMarkers.contains(id)
                     ? -1 : LabelFormat.fraction(r, r.threshold);
-            Trail style = overrides.getOrDefault(id, recommended ? Trail.DEFAULT : Trail.OFF);
+            Trail style = trailEnabled(id, recommended) ? overrides.getOrDefault(id, Trail.DEFAULT) : Trail.OFF;
             if (preset == Preset.OFF || style.opacity == 0) {
                 clear();
             } else {

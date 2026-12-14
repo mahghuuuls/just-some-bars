@@ -28,8 +28,12 @@ public final class EditorAccess implements IModGuiFactory {
         return open(parent, false);
     }
 
+    static java.util.function.Consumer<String> clipboard = text -> java.awt.Toolkit.getDefaultToolkit()
+            .getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(text), null);
+
     private static LayoutScreen open(GuiScreen parent, boolean diagnostics) {
-        return new LayoutScreen(parent, ClientSetup.files, ClientSetup.LAYOUT, diagnostics);
+        return new LayoutScreen(parent, ClientSetup.files, ClientSetup.LAYOUT, diagnostics, ClientSetup.providers.registered(),
+                clipboard, ClientSetup::inventory);
     }
 
     static void register() {
