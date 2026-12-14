@@ -15,7 +15,7 @@ public final class Presentation {
         WIDTH(80, 9), HEIGHT(12, 9), ICON(9, 1), TEXT_PERCENT(100, 1), GAP(1, 0);
 
         final int initial;
-        final int minimum;
+        public final int minimum;
 
         public String key() { return this == ICON ? "icon_size" : name().toLowerCase(java.util.Locale.ROOT); }
 
@@ -44,6 +44,17 @@ public final class Presentation {
             iconSize = choice.sizes.getOrDefault(Dimension.ICON, defaults.get(Dimension.ICON));
             textPercent = choice.sizes.getOrDefault(Dimension.TEXT_PERCENT, defaults.get(Dimension.TEXT_PERCENT));
             gap = choice.sizes.getOrDefault(Dimension.GAP, defaults.get(Dimension.GAP));
+        }
+
+        public int dimension(Dimension key) {
+            switch (key) {
+                case WIDTH: return width;
+                case HEIGHT: return height;
+                case ICON: return iconSize;
+                case TEXT_PERCENT: return textPercent;
+                case GAP: return gap;
+                default: throw new AssertionError(key);
+            }
         }
 
         public int step() { return height + gap; }

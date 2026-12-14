@@ -34,10 +34,10 @@ public final class HudGroups {
         }
     }
 
-    private static final class Group {
-        final Anchor anchor;
-        final Growth growth;
-        final int x, y;
+    public static final class Group {
+        public final Anchor anchor;
+        public final Growth growth;
+        public final int x, y;
 
         Group(Anchor anchor, Growth growth, int x, int y) {
             this.anchor = anchor;
@@ -99,6 +99,17 @@ public final class HudGroups {
         group("left", Anchor.HOTBAR_LEFT, Growth.UP, 0, 0);
         group("right", Anchor.HOTBAR_RIGHT, Growth.UP, 0, 0);
     }
+
+    public Group get(String name) { return groups.get(name); }
+
+    public String groupOf(String id, Side fallback) {
+        String name = membership.get(id);
+        if (groups.containsKey(name)) return name;
+        Item item = items.get(id);
+        return (item == null ? fallback : item.side) == Side.RIGHT ? "right" : "left";
+    }
+
+    public java.util.Set<String> names() { return new java.util.TreeSet<>(groups.keySet()); }
 
     public void group(String name, Anchor anchor, Growth growth, int x, int y) {
         groups.put(name, new Group(anchor, growth, x, y));
@@ -230,6 +241,8 @@ public final class HudGroups {
             }
             previous = this;
         }
+
+        public List<String> entries() { return new ArrayList<>(boxes.keySet()); }
 
         public Box box(String id) { return boxes.get(id); }
         public int leftHeight() { return leftHeight; }

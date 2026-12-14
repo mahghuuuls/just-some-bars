@@ -2,6 +2,9 @@ package com.mahghuuuls.justsomebars.client;
 
 import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.api.v1.Entry;
+import com.mahghuuuls.justsomebars.client.editor.LayoutScreen;
+import com.mahghuuuls.justsomebars.core.MeterPlan;
+import com.mahghuuuls.justsomebars.core.ProviderRow;
 import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import com.mahghuuuls.justsomebars.core.HudGroups.Box;
@@ -38,7 +41,8 @@ public final class ProviderOverlay {
     private NetHandlerPlayClient connection;
     private EntityPlayerSP player;
 
-    private final SurvivalLayout layout;
+    private SurvivalLayout layout;
+    private LayoutScreen editor;
     private final String jafs;
     private SurvivalLayout.Stack stack;
     private boolean underwater;
@@ -102,6 +106,8 @@ public final class ProviderOverlay {
         if (event.getType() == ALL) {
             player = event.isCanceled() ? null : mc.player;
             stack = null;
+            editor = ClientSetup.editor();
+            layout = editor == null ? ClientSetup.LAYOUT : editor.preview();
             layout.clearFrame();
             screen = event.getResolution();
             registry.capture();
@@ -113,7 +119,9 @@ public final class ProviderOverlay {
                     return value;
                 });
                 stack = layout.begin(GuiIngameForge.right_height, jafs, registry.foodClaimed(),
-                        food.read(() -> player.getFoodStats().getFoodLevel()), breath);
+                        food.read(() -> editor == null ? player.getFoodStats().getFoodLevel()
+                                : editor.value(player.getFoodStats().getFoodLevel(), 20)),
+                        editor == null || breath == null ? breath : Integer.valueOf(editor.air(breath)));
             }
             return;
         }
@@ -133,14 +141,17 @@ public final class ProviderOverlay {
     }
 
     private int width(Entry entry, Reading reading) {
-        return MeterDrawing.measure(entry, reading, layout.presentation.get(entry.id),
-                screen.getScaleFactor(), screen.getScaledWidth() / 2).outerWidth;
+        MeterPlan plan = MeterDrawing.measure(entry, reading,
+                layout.presentation.get(entry.id), screen.getScaleFactor(), screen.getScaledWidth() / 2);
+        if (editor != null) editor.record(entry, plan);
+        return plan.outerWidth;
     }
 
     private void reserve(boolean airPass) {
         if (!stack.start(GuiIngameForge.left_height, GuiIngameForge.right_height,
                 () -> food.read(() -> width(MeterDrawing.FOOD, Reading.resource(stack.food, 20))))) return;
-        registry.place(stack, row -> width(row.entry, row.reading));
+        if (editor == null) registry.place(stack, row -> width(row.entry, row.reading));
+        else registry.place(stack, row -> width(row.entry, row.reading), editor::sample);
         if (airPass) stack.airPass(() -> air.read(() -> width(MeterDrawing.AIR, Reading.resource(stack.breath, 300))));
         stack.finish(screen.getScaledWidth(), screen.getScaledHeight());
         GuiIngameForge.left_height = stack.frame.leftHeight();
@@ -176,7 +187,8 @@ public final class ProviderOverlay {
             air.draw(() -> MeterDrawing.draw(MeterDrawing.AIR, Reading.resource(stack.breath, 300),
                     layout.presentation.get(MeterDrawing.AIR.id), airBox, screen, 1, 0));
         }
-        registry.draw(row -> {
+        registry.draw(captured -> {
+            ProviderRow row = editor == null ? captured : editor.sample(captured);
             Box box = stack.frame.box(row.entry.id);
             if (box == null || row.opacity <= 0) return;
             MeterDrawing.draw(row.entry, row.reading, layout.presentation.get(row.entry.id),

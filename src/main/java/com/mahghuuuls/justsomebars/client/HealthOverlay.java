@@ -1,6 +1,7 @@
 package com.mahghuuuls.justsomebars.client;
 
 import com.mahghuuuls.justsomebars.client.render.MeterDrawing;
+import com.mahghuuuls.justsomebars.client.editor.LayoutScreen;
 import com.mahghuuuls.justsomebars.api.v1.Entry.Mode;
 import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.core.HealthFrame.Bonus;
@@ -31,7 +32,7 @@ public final class HealthOverlay {
     private int revision = -1;
     private Presentation.Spec spec;
     private boolean claimed;
-    private final SurvivalLayout layout = ClientSetup.LAYOUT;
+    private SurvivalLayout layout = ClientSetup.LAYOUT;
     private final MeterEffects.Clock healthClock = layout.effects.new Clock(MeterDrawing.HEALTH.id);
     private final MeterEffects.Clock bonusClock = layout.effects.new Clock(MeterDrawing.BONUS.id);
     private MeterEffects.Frame healthEffect, bonusEffect;
@@ -74,6 +75,13 @@ public final class HealthOverlay {
         plan = MeterDrawing.measure(MeterDrawing.HEALTH, health, spec, scale, space);
         badge = choice == Bonus.BESIDE || (choice == Bonus.OVERLAY && bonus.value > bonus.high)
                 ? MeterDrawing.badge(plan, bonus, bonusSpec, space, scale) : null;
+        LayoutScreen editor = ClientSetup.editor();
+        if (editor != null) {
+            editor.record(MeterDrawing.HEALTH, plan);
+            if (badge != null) editor.record(MeterDrawing.BONUS, badge);
+            if (choice == Bonus.SEPARATE) editor.record(MeterDrawing.BONUS,
+                    MeterDrawing.measure(MeterDrawing.BONUS, bonus, bonusSpec, scale, space));
+        }
         HudGroups.Frame rows = layout.active().frame;
         rows.add(MeterDrawing.HEALTH.id, Side.LEFT, Integer.MIN_VALUE,
                 plan.outerWidth + (badge == null ? 0 : badge.outerWidth + 3), spec.height, spec.gap);
@@ -85,8 +93,9 @@ public final class HealthOverlay {
     }
 
     void begin(EntityPlayerSP player) {
-        if (revision != layout.revision()) {
-            revision = layout.revision();
+        layout = ClientSetup.currentLayout();
+        if (revision != ClientSetup.LAYOUT.revision()) {
+            revision = ClientSetup.LAYOUT.revision();
             owner = HealthFrame.Owner.valueOf(layout.owner(MeterDrawing.HEALTH.id, Display.BARS).name());
         }
         claimed = false;
@@ -96,6 +105,10 @@ public final class HealthOverlay {
                 frame = HealthFrame.capture(owner, player.getHealth(), player.getMaxHealth(),
                         player.getAbsorptionAmount());
             }
+            HealthFrame actual = frame;
+            if (ClientSetup.editor() != null && frame.owner == HealthFrame.Owner.BARS) {
+                frame = ClientSetup.editor().sample(frame);
+            }
             spec = layout.presentation.get(MeterDrawing.HEALTH.id);
             bonusSpec = layout.presentation.get(MeterDrawing.BONUS.id);
             health = frame.reading();
@@ -104,9 +117,13 @@ public final class HealthOverlay {
             choice = frame.effective(layout.bonus, numeric);
             long now = System.nanoTime() / 1_000_000L;
             Object identity = session.get();
-            healthEffect = healthClock.sample(identity, health, !numeric, true, now);
-            bonusEffect = bonusClock.sample(identity, bonus, choice == Bonus.SEPARATE || choice == Bonus.OVERLAY,
-                    true, now);
+            if (frame == actual) {
+                healthEffect = healthClock.sample(identity, health, !numeric, true, now);
+                bonusEffect = bonusClock.sample(identity, bonus,
+                        choice == Bonus.SEPARATE || choice == Bonus.OVERLAY, true, now);
+            } else {
+                healthEffect = bonusEffect = MeterEffects.Frame.NONE;
+            }
         } catch (RuntimeException failure) {
             restoreNative(failure);
         }

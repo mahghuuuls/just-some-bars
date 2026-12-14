@@ -15,6 +15,10 @@ public final class ProviderRow {
         this(entry, reading, effects, 1, 0);
     }
 
+    public ProviderRow sample(Reading value) {
+        return new ProviderRow(entry, value, MeterEffects.Frame.NONE);
+    }
+
     ProviderRow withEffect(float opacity, float highlight) {
         return opacity == 1 && highlight == 0 ? this : new ProviderRow(entry, reading, effects, opacity, highlight);
     }

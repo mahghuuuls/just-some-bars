@@ -61,6 +61,12 @@ public final class HudFiles {
 
     public JsonObject draft() { return copy(player.document); }
 
+    Settings preview(JsonObject draft) {
+        Settings.validate(draft, "player.json", true, message -> { throw new IllegalArgumentException(message); });
+        // Load already reported dangling group references. Preview the same fallback, but keep save strict.
+        return new Settings(pack.document, draft, ignored -> {}, ignored -> {});
+    }
+
     public Settings save(JsonObject draft) throws IOException {
         byte[] bytes = encode(draft);
         JsonObject checked = parse(bytes);

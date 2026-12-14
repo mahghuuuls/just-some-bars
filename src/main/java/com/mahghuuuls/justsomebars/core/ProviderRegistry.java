@@ -154,10 +154,15 @@ public final class ProviderRegistry extends Hud {
 
     /** Layout consumes only the already sampled rows, in stable order. */
     public void place(SurvivalLayout.Stack stack, java.util.function.ToIntFunction<ProviderRow> measure) {
+        place(stack, measure, java.util.function.UnaryOperator.identity());
+    }
+
+    public void place(SurvivalLayout.Stack stack, java.util.function.ToIntFunction<ProviderRow> measure,
+                      java.util.function.UnaryOperator<ProviderRow> project) {
         for (Slot slot : frame) {
             if (slot.display() == Registration.Display.BARS) {
                 try {
-                    stack.place(slot.row, measure);
+                    stack.place(project.apply(slot.row), measure);
                 } catch (RuntimeException | LinkageError failure) {
                     slot.fail("measuring", failure);
                 }

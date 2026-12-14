@@ -20,8 +20,8 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.ARMOR;
 
 public final class DefenseOverlay {
-    private final SurvivalLayout layout;
-    private final DefensiveRow row;
+    private SurvivalLayout layout;
+    private DefensiveRow row;
 
     DefenseOverlay(SurvivalLayout layout) {
         this.layout = layout;
@@ -79,6 +79,11 @@ public final class DefenseOverlay {
     }
 
     private void begin(Minecraft mc) {
+        if (layout != ClientSetup.currentLayout()) {
+            layout = ClientSetup.currentLayout();
+            row = new DefensiveRow(layout.presentation);
+            revision = -1;
+        }
         if (revision != layout.revision()) {
             revision = layout.revision();
             Display armorOwner = layout.owner("justsomebars:armor", Display.HIDDEN);

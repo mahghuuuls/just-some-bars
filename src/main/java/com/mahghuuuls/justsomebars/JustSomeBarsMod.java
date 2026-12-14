@@ -7,7 +7,8 @@ import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 
 @Mod(modid = Tags.MOD_ID, name = Tags.MOD_NAME, version = Tags.VERSION,
-        acceptedMinecraftVersions = "[1.12.2]", acceptableRemoteVersions = "*", clientSideOnly = true)
+        acceptedMinecraftVersions = "[1.12.2]", acceptableRemoteVersions = "*", clientSideOnly = true,
+        guiFactory = "com.mahghuuuls.justsomebars.client.EditorAccess")
 public final class JustSomeBarsMod {
     @SideOnly(Side.CLIENT)
     @Mod.EventHandler

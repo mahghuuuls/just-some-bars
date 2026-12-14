@@ -1,6 +1,9 @@
 package com.mahghuuuls.justsomebars.client;
 
 import com.mahghuuuls.justsomebars.core.HealthFrame;
+import com.mahghuuuls.justsomebars.client.editor.LayoutScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiScreen;
 import com.mahghuuuls.justsomebars.config.HudFiles;
 import net.minecraftforge.fml.common.Loader;
 import org.apache.logging.log4j.LogManager;
@@ -20,10 +23,20 @@ public final class ClientSetup {
 
     private ClientSetup() {}
 
+    static LayoutScreen editor() {
+        GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        return screen instanceof LayoutScreen ? (LayoutScreen) screen : null;
+    }
+
+    static SurvivalLayout currentLayout() {
+        return editor() == null ? LAYOUT : editor().preview();
+    }
+
     public static void initialize() {
         files = new HudFiles(Loader.instance().getConfigDir().toPath().resolve("justsomebars"),
                 message -> LogManager.getLogger("justsomebars").warn(message));
         files.load().apply(LAYOUT);
+        EditorAccess.register();
         ProviderOverlay providers = new ProviderOverlay(LAYOUT);
         HealthOverlay overlay = new HealthOverlay(providers::session);
         DefenseOverlay defense = new DefenseOverlay(LAYOUT);
