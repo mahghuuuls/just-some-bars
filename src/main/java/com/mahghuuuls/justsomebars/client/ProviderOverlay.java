@@ -1,8 +1,10 @@
 package com.mahghuuuls.justsomebars.client;
 
 import com.mahghuuuls.justsomebars.api.v1.Reading;
+import com.mahghuuuls.justsomebars.api.v1.Entry;
 import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
+import com.mahghuuuls.justsomebars.core.HudGroups.Box;
 import com.mahghuuuls.justsomebars.core.SurvivalMeter;
 import net.minecraft.block.material.Material;
 import com.mahghuuuls.justsomebars.client.render.MeterDrawing;
@@ -40,6 +42,7 @@ public final class ProviderOverlay {
     private final String jafs;
     private SurvivalLayout.Stack stack;
     private boolean underwater;
+    private ScaledResolution screen;
     private final SurvivalMeter food = meter("hunger");
     private final SurvivalMeter air = meter("air");
 
@@ -99,6 +102,8 @@ public final class ProviderOverlay {
         if (event.getType() == ALL) {
             player = event.isCanceled() ? null : mc.player;
             stack = null;
+            layout.clearFrame();
+            screen = event.getResolution();
             registry.capture();
             if (current()) {
                 underwater = false;
@@ -127,12 +132,19 @@ public final class ProviderOverlay {
         }
     }
 
+    private int width(Entry entry, Reading reading) {
+        return MeterDrawing.measure(entry, reading, layout.presentation.get(entry.id),
+                screen.getScaleFactor(), screen.getScaledWidth() / 2).outerWidth;
+    }
+
     private void reserve(boolean airPass) {
-        if (!stack.start(GuiIngameForge.left_height, GuiIngameForge.right_height)) return;
-        registry.place(stack);
-        if (airPass) stack.airPass();
-        GuiIngameForge.left_height = stack.leftHeight();
-        GuiIngameForge.right_height = stack.rightHeight();
+        if (!stack.start(GuiIngameForge.left_height, GuiIngameForge.right_height,
+                () -> food.read(() -> width(MeterDrawing.FOOD, Reading.resource(stack.food, 20))))) return;
+        registry.place(stack, row -> width(row.entry, row.reading));
+        if (airPass) stack.airPass(() -> air.read(() -> width(MeterDrawing.AIR, Reading.resource(stack.breath, 300))));
+        stack.finish(screen.getScaledWidth(), screen.getScaledHeight());
+        GuiIngameForge.left_height = stack.frame.leftHeight();
+        GuiIngameForge.right_height = stack.frame.rightHeight();
     }
 
     private void clearChat(RenderGameOverlayEvent.Chat chat) {
@@ -142,6 +154,11 @@ public final class ProviderOverlay {
         chat.setPosY(Math.min(chat.getPosY(), chat.getResolution().getScaledHeight() - clearance));
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void finishLayout(RenderGameOverlayEvent.Post event) {
+        if (event.getType() == ALL && stack != null && current()) reserve(false);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void after(RenderGameOverlayEvent.Post event) {
         if (event.getType() != ALL) return;
@@ -149,24 +166,21 @@ public final class ProviderOverlay {
             registry.clearFrame();
             return;
         }
-        reserve(false);
-        ScaledResolution resolution = event.getResolution();
-        int center = resolution.getScaledWidth() / 2;
-        int base = resolution.getScaledHeight() + 9;
-        int scale = resolution.getScaleFactor();
-        if (stack.foodHeight() != SurvivalLayout.NONE) {
+        Box foodBox = stack.frame.box(SurvivalLayout.HUNGER);
+        if (foodBox != null) {
             food.draw(() -> MeterDrawing.draw(MeterDrawing.FOOD, Reading.resource(stack.food, 20),
-                    layout.presentation.get(MeterDrawing.FOOD.id), center, base - stack.foodHeight(), scale, 1, 0));
+                    layout.presentation.get(MeterDrawing.FOOD.id), foodBox, screen, 1, 0));
         }
-        if (stack.airHeight() != SurvivalLayout.NONE) {
+        Box airBox = stack.frame.box(SurvivalLayout.AIR);
+        if (airBox != null && stack.breath < 300) {
             air.draw(() -> MeterDrawing.draw(MeterDrawing.AIR, Reading.resource(stack.breath, 300),
-                    layout.presentation.get(MeterDrawing.AIR.id), center, base - stack.airHeight(), scale, 1, 0));
+                    layout.presentation.get(MeterDrawing.AIR.id), airBox, screen, 1, 0));
         }
         registry.draw(row -> {
-            int height = stack.height(row.entry.id);
-            if (height == SurvivalLayout.NONE || row.opacity <= 0) return;
+            Box box = stack.frame.box(row.entry.id);
+            if (box == null || row.opacity <= 0) return;
             MeterDrawing.draw(row.entry, row.reading, layout.presentation.get(row.entry.id),
-                    center, base - height, scale, row.opacity, row.highlight, row.effects);
+                    box, screen, row.opacity, row.highlight, row.effects);
         });
         stack = null;
     }

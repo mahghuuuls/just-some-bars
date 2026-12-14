@@ -153,9 +153,15 @@ public final class ProviderRegistry extends Hud {
     }
 
     /** Layout consumes only the already sampled rows, in stable order. */
-    public void place(SurvivalLayout.Stack stack) {
+    public void place(SurvivalLayout.Stack stack, java.util.function.ToIntFunction<ProviderRow> measure) {
         for (Slot slot : frame) {
-            if (slot.display() == Registration.Display.BARS) stack.place(slot.row);
+            if (slot.display() == Registration.Display.BARS) {
+                try {
+                    stack.place(slot.row, measure);
+                } catch (RuntimeException | LinkageError failure) {
+                    slot.fail("measuring", failure);
+                }
+            }
         }
     }
 
@@ -201,9 +207,16 @@ public final class ProviderRegistry extends Hud {
             timeline.cancelVisuals();
         }
 
+        private int revision = -1;
+        private FeedbackPolicy inherited;
+
         FeedbackPolicy policy() {
-            return policies.getOrDefault(entry.id,
-                    entry.hideWhenFull ? FeedbackPolicy.HIDE_FULL : FeedbackPolicy.DEFAULT);
+            if (revision != layout.revision()) {
+                revision = layout.revision();
+                inherited = layout.policy(entry);
+                cancel();
+            }
+            return policies.getOrDefault(entry.id, inherited);
         }
 
         void bind(Object token) {
@@ -267,7 +280,10 @@ public final class ProviderRegistry extends Hud {
 
         @Override public void release() {
             if (Thread.currentThread() != client) throw new IllegalStateException("Release on the client thread");
-            if (slots.remove(entry.id, this)) ordered = null;
+            if (slots.remove(entry.id, this)) {
+                ordered = null;
+                layout.groups.forget(entry.id);
+            }
             released = true;
             if (!capturing) row = null;
         }

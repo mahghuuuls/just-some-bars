@@ -35,6 +35,14 @@ public final class StyleBook {
         for (String name : new String[]{"classic", "minimal", "rpg", "borderless"}) builtIn(Kind.FRAME, name);
     }
 
+    void resetPreferences() {
+        colors.clear();
+        for (Group group : groups.values()) {
+            group.global = CLASSIC;
+            group.overrides.clear();
+        }
+    }
+
     private void builtIn(Kind kind, String name) {
         String id = "justsomebars:" + name;
         String dir = kind == Kind.FILL ? "fills/" : "frames/";
@@ -43,14 +51,14 @@ public final class StyleBook {
                 : "justsomebars:textures/gui/hud/" + dir + name + ".png"));
     }
 
-    private static boolean valid(String id) {
+    public static boolean validId(String id) {
         return id != null && ID.matcher(id).matches() && !id.contains("..") && !id.contains(":/");
     }
 
     Result register(String source, Style style, Consumer<String> report) {
         if (source == null || source.trim().isEmpty() || style == null || style.kind == null
-                || !valid(style.id) || style.id.startsWith("justsomebars:") || style.label == null
-                || style.label.trim().isEmpty() || !valid(style.texture) || !style.texture.endsWith(".png")) {
+                || !validId(style.id) || style.id.startsWith("justsomebars:") || style.label == null
+                || style.label.trim().isEmpty() || !validId(style.texture) || !style.texture.endsWith(".png")) {
             report.accept("Invalid HUD style from " + source);
             return Result.INVALID;
         }

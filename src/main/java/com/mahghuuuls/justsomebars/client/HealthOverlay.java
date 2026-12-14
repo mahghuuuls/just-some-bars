@@ -11,7 +11,9 @@ import com.mahghuuuls.justsomebars.core.Presentation;
 import com.mahghuuuls.justsomebars.core.HealthFrame;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
-import net.minecraftforge.client.GuiIngameForge;
+import com.mahghuuuls.justsomebars.core.HudGroups;
+import com.mahghuuuls.justsomebars.api.v1.Entry.Side;
+import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
@@ -25,7 +27,8 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 public final class HealthOverlay {
     private HealthFrame.Owner owner = HealthFrame.Owner.BARS;
     private HealthFrame frame = HealthFrame.ORIGINAL;
-    private int bottom;
+    private MeterPlan plan, badge;
+    private int revision = -1;
     private Presentation.Spec spec;
     private boolean claimed;
     private final SurvivalLayout layout = ClientSetup.LAYOUT;
@@ -51,21 +54,41 @@ public final class HealthOverlay {
         if (event.getType() == ALL) {
             Minecraft mc = Minecraft.getMinecraft();
             begin(mc.gameSettings.hideGUI || mc.getRenderViewEntity() != mc.player ? null : mc.player);
-        } else if (event.getType() == HEALTH && frame.owner != HealthFrame.Owner.ORIGINAL) {
-            event.setCanceled(true);
-            if (frame.owner == HealthFrame.Owner.BARS && !claimed) {
-                bottom = event.getResolution().getScaledHeight() - GuiIngameForge.left_height + 9;
-                GuiIngameForge.left_height += spec.step();
-                if (choice == Bonus.SEPARATE || (layout.bonus == Bonus.SEPARATE
-                        && layout.reserves(MeterDrawing.BONUS.id, false))) {
-                    GuiIngameForge.left_height += bonusSpec.step();
+        } else if (event.getType() == HEALTH && layout.active() != null && frame.owner != HealthFrame.Owner.ORIGINAL) {
+            if (!claimed && frame.owner == HealthFrame.Owner.BARS) {
+                try {
+                    measure(event);
+                    claimed = true;
+                } catch (RuntimeException failure) {
+                    restoreNative(failure);
+                    return;
                 }
-                claimed = true;
             }
+            event.setCanceled(true);
+        }
+    }
+
+    private void measure(RenderGameOverlayEvent.Pre event) {
+        int scale = event.getResolution().getScaleFactor();
+        int space = event.getResolution().getScaledWidth() / 2;
+        plan = MeterDrawing.measure(MeterDrawing.HEALTH, health, spec, scale, space);
+        badge = choice == Bonus.BESIDE || (choice == Bonus.OVERLAY && bonus.value > bonus.high)
+                ? MeterDrawing.badge(plan, bonus, bonusSpec, space, scale) : null;
+        HudGroups.Frame rows = layout.active().frame;
+        rows.add(MeterDrawing.HEALTH.id, Side.LEFT, Integer.MIN_VALUE,
+                plan.outerWidth + (badge == null ? 0 : badge.outerWidth + 3), spec.height, spec.gap);
+        if (choice == Bonus.SEPARATE || (layout.bonus == Bonus.SEPARATE
+                && layout.reserves(MeterDrawing.BONUS.id, false))) {
+            rows.add(MeterDrawing.BONUS.id, Side.LEFT, Integer.MIN_VALUE + 1,
+                    bonusSpec.width + (bonusSpec.icon ? bonusSpec.iconSize + 2 : 0), bonusSpec.height, bonusSpec.gap);
         }
     }
 
     void begin(EntityPlayerSP player) {
+        if (revision != layout.revision()) {
+            revision = layout.revision();
+            owner = HealthFrame.Owner.valueOf(layout.owner(MeterDrawing.HEALTH.id, Display.BARS).name());
+        }
         claimed = false;
         frame = HealthFrame.ORIGINAL;
         try {
@@ -94,19 +117,18 @@ public final class HealthOverlay {
         if (event.getType() == ALL && claimed) {
             claimed = false;
             try {
-                int center = event.getResolution().getScaledWidth() / 2;
-                int scale = event.getResolution().getScaleFactor();
-                MeterDrawing.draw(MeterDrawing.HEALTH, health, spec, center, bottom, scale, 1, 0, healthEffect);
+                if (layout.active() == null) return;
+                HudGroups.Frame rows = layout.active().frame;
+                HudGroups.Box box = rows.box(MeterDrawing.HEALTH.id);
+                if (box == null) return;
+                MeterDrawing.draw(MeterDrawing.HEALTH, health, spec, box, event.getResolution(), 1, 0, healthEffect);
                 if (choice == Bonus.SEPARATE) {
-                    MeterDrawing.draw(MeterDrawing.BONUS, bonus, bonusSpec, center, bottom - spec.step(),
-                            scale, 1, 0, bonusEffect);
-                } else if (choice != Bonus.HIDDEN) {
-                    MeterPlan plan = MeterDrawing.measure(MeterDrawing.HEALTH, health, spec, scale, center);
-                    if (choice == Bonus.OVERLAY) MeterDrawing.strip(plan, bonus, bonusEffect, center, bottom);
-                    if (choice == Bonus.BESIDE || bonus.value > bonus.high) {
-                        MeterDrawing.beside(plan, bonus, bonusSpec, center, bottom, scale);
-                    }
+                    MeterDrawing.draw(MeterDrawing.BONUS, bonus, bonusSpec, rows.box(MeterDrawing.BONUS.id),
+                            event.getResolution(), 1, 0, bonusEffect);
                 }
+                int edge = box.edge(Side.LEFT);
+                if (choice == Bonus.OVERLAY) MeterDrawing.strip(plan, bonus, bonusEffect, edge, box.bottom);
+                if (badge != null) MeterDrawing.beside(plan, badge, edge, box.bottom, event.getResolution().getScaleFactor());
             } catch (RuntimeException failure) {
                 restoreNative(failure);
             }

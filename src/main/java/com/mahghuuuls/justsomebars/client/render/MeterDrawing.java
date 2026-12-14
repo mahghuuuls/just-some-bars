@@ -14,6 +14,8 @@ import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.ScaledResolution;
+import com.mahghuuuls.justsomebars.core.HudGroups.Box;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
 
@@ -86,15 +88,18 @@ public final class MeterDrawing {
                 Minecraft.getMinecraft().fontRenderer);
     }
 
-    public static void draw(Entry entry, Reading reading, Spec spec, int center, int bottom,
-                            int scale, float opacity, float highlight) {
-        draw(entry, reading, spec, center, bottom, scale, opacity, highlight, Frame.NONE);
+    public static void draw(Entry entry, Reading reading, Spec spec, Box box, ScaledResolution screen,
+                            float opacity, float highlight) {
+        draw(entry, reading, spec, box, screen, opacity, highlight, Frame.NONE);
     }
 
-    public static void draw(Entry entry, Reading reading, Spec spec, int center, int bottom,
-                            int scale, float opacity, float highlight, Frame effects) {
+    public static void draw(Entry entry, Reading reading, Spec spec, Box box, ScaledResolution screen,
+                            float opacity, float highlight, Frame effects) {
         Minecraft mc = Minecraft.getMinecraft();
-        MeterPlan plan = measure(entry, reading, spec, scale, center);
+        int scale = screen.getScaleFactor();
+        int center = box.edge(entry.side);
+        int bottom = box.bottom;
+        MeterPlan plan = measure(entry, reading, spec, scale, screen.getScaledWidth() / 2);
         boolean left = entry.side == Side.LEFT;
         int x = left ? center - plan.width : center;
         int top = bottom - plan.height;
@@ -123,9 +128,12 @@ public final class MeterDrawing {
         });
     }
 
-    public static void beside(MeterPlan health, Reading bonus, Spec spec, int center, int bottom, int scale) {
+    public static MeterPlan badge(MeterPlan health, Reading bonus, Spec spec, int space, int scale) {
+        return measure(BADGE, bonus, spec, scale, Math.max(0, space - health.outerWidth - 3));
+    }
+
+    public static void beside(MeterPlan health, MeterPlan badge, int center, int bottom, int scale) {
         int edge = center - health.outerWidth - 3;
-        MeterPlan badge = measure(BADGE, bonus, spec, scale, Math.max(0, edge));
         int y = bottom - (health.height + badge.labelHeight) / 2;
         Minecraft mc = Minecraft.getMinecraft();
         HudDrawing.withState(() -> {

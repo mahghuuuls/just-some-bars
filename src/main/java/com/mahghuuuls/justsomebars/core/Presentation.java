@@ -17,6 +17,10 @@ public final class Presentation {
         final int initial;
         final int minimum;
 
+        public String key() { return this == ICON ? "icon_size" : name().toLowerCase(java.util.Locale.ROOT); }
+
+        public boolean accepts(int value) { return value >= minimum && value <= 32767; }
+
         Dimension(int initial, int minimum) {
             this.initial = initial;
             this.minimum = minimum;
@@ -64,7 +68,11 @@ public final class Presentation {
     private final Choice inherited = new Choice();
     private Spec base;
 
-    public Presentation() {
+    public Presentation() { reset(); }
+
+    void reset() {
+        choices.clear();
+        resolved.clear();
         for (Dimension d : Dimension.values()) defaults.put(d, d.initial);
         base = new Spec(inherited, defaults);
     }
@@ -102,6 +110,6 @@ public final class Presentation {
     }
 
     private static void validate(Dimension dimension, int value) {
-        if (value < dimension.minimum || value > 32767) throw new IllegalArgumentException(dimension.name());
+        if (!dimension.accepts(value)) throw new IllegalArgumentException(dimension.name());
     }
 }

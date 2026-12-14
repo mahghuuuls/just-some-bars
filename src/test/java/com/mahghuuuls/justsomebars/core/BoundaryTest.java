@@ -27,7 +27,7 @@ class BoundaryTest {
                         if (name.startsWith("java.")) continue;
                         String own = "com.mahghuuuls.justsomebars.";
                         assertTrue(name.startsWith(own + "api.") || (!area.equals("api") && name.startsWith(own + "core."))
-                                || (area.equals("config") && name.startsWith(own + "config.")), path + " -> " + name);
+                                || (area.equals("config") && (name.startsWith(own + "config.") || name.startsWith("com.google.gson."))), path + " -> " + name);
                     }
                 }
             }

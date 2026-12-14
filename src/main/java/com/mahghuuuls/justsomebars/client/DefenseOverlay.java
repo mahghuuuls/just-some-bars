@@ -3,6 +3,7 @@ package com.mahghuuuls.justsomebars.client;
 import com.mahghuuuls.justsomebars.client.integration.DefensiveRatings;
 import com.mahghuuuls.justsomebars.client.integration.PotionCoreOverlay;
 import com.mahghuuuls.justsomebars.core.DefenseOwnership;
+import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import com.mahghuuuls.justsomebars.client.render.DefensiveRow;
 import com.mahghuuuls.justsomebars.core.DefenseFrame;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
@@ -38,7 +39,7 @@ public final class DefenseOverlay {
     private final DefensiveRatings reader = new DefensiveRatings();
     private DefenseFrame ratings = DefenseFrame.EMPTY;
     private boolean reserved;
-    private int bottom;
+    private int revision = -1;
     private int nativeStart;
 
     void toggleArmor() {
@@ -78,6 +79,15 @@ public final class DefenseOverlay {
     }
 
     private void begin(Minecraft mc) {
+        if (revision != layout.revision()) {
+            revision = layout.revision();
+            Display armorOwner = layout.owner("justsomebars:armor", Display.HIDDEN);
+            originalArmor = armorOwner == Display.ORIGINAL;
+            showArmor = armorOwner == Display.BARS;
+            showToughness = layout.owner("justsomebars:toughness", Display.HIDDEN) == Display.BARS;
+            Display magic = layout.owner("justsomebars:magic_shielding", null);
+            shield = magic == null ? DefenseOwnership.Shield.INHERIT : DefenseOwnership.Shield.valueOf(magic.name());
+        }
         reserved = false;
         nativeStart = -1;
         PotionCoreOverlay.begin(DefenseOwnership.NATIVE);
@@ -94,7 +104,7 @@ public final class DefenseOverlay {
     }
 
     private void reserve(RenderGameOverlayEvent event, boolean nativePass) {
-        if (ratings.isEmpty() || reserved) return;
+        if (ratings.isEmpty() || reserved || layout.active() == null) return;
         int height = GuiIngameForge.left_height;
         // Only reuse Forge's empty native armor reservation when no decorations occupy it.
         if (nativePass && nativeStart >= 0 && height == nativeStart + 10
@@ -103,9 +113,8 @@ public final class DefenseOverlay {
             height = nativeStart;
         }
         try {
-            int step = row.measure(ratings, event.getResolution().getScaleFactor());
-            GuiIngameForge.left_height = Math.max(GuiIngameForge.left_height, height + step);
-            bottom = event.getResolution().getScaledHeight() - height + 9;
+            row.measure(ratings, event.getResolution().getScaleFactor(), layout.active().frame);
+            GuiIngameForge.left_height = height;
             reserved = true;
         } catch (RuntimeException failure) {
             restoreNative(failure);
@@ -121,8 +130,7 @@ public final class DefenseOverlay {
         if (!reserved) return;
         reserved = false;
         try {
-            row.draw(event.getResolution().getScaledWidth() / 2 - 91,
-                    bottom, event.getResolution().getScaleFactor());
+            row.draw(layout.active().frame, event.getResolution().getScaleFactor());
         } catch (RuntimeException failure) {
             restoreNative(failure);
         }

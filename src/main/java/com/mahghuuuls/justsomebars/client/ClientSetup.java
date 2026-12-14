@@ -1,6 +1,9 @@
 package com.mahghuuuls.justsomebars.client;
 
 import com.mahghuuuls.justsomebars.core.HealthFrame;
+import com.mahghuuuls.justsomebars.config.HudFiles;
+import net.minecraftforge.fml.common.Loader;
+import org.apache.logging.log4j.LogManager;
 import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraftforge.common.MinecraftForge;
@@ -13,9 +16,14 @@ import org.lwjgl.input.Keyboard;
 public final class ClientSetup {
     static final SurvivalLayout LAYOUT = new SurvivalLayout();
 
+    static HudFiles files;
+
     private ClientSetup() {}
 
     public static void initialize() {
+        files = new HudFiles(Loader.instance().getConfigDir().toPath().resolve("justsomebars"),
+                message -> LogManager.getLogger("justsomebars").warn(message));
+        files.load().apply(LAYOUT);
         ProviderOverlay providers = new ProviderOverlay(LAYOUT);
         HealthOverlay overlay = new HealthOverlay(providers::session);
         DefenseOverlay defense = new DefenseOverlay(LAYOUT);

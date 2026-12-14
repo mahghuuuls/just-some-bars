@@ -27,14 +27,20 @@ class SurvivalLayoutTest {
         return registry.accept("fixture", e, () -> value);
     }
 
+    private static int height(Stack stack, String id) {
+        HudGroups.Box box = stack.frame.box(id);
+        return box == null ? -1 : 249 - box.bottom;
+    }
+
     private Stack frame(String jafs, int height, int air) {
         registry.capture();
         Stack stack = layout.begin(39, jafs, registry.foodClaimed(), 15, air);
         stack.foodPass(jafs != null, height);
-        assertTrue(stack.start(52, height));
-        registry.place(stack);
-        stack.airPass();
-        assertFalse(stack.start(52, 99));
+        assertTrue(stack.start(52, height, () -> 91));
+        registry.place(stack, row -> PlanFixture.measure(row).outerWidth);
+        stack.airPass(() -> 91);
+        stack.finish(427, 240);
+        assertFalse(stack.start(52, 99, () -> 91));
         registry.draw(row -> {});
         return stack;
     }
@@ -43,41 +49,41 @@ class SurvivalLayoutTest {
         Registration b = add(MANA, 10, true, Reading.resource(30, 100));
         Registration a = add(STAMINA, 10, true, Reading.resource(40, 100));
         Stack initial = frame(null, 39, 120);
-        assertEquals(39, initial.foodHeight());
-        assertEquals(52, initial.height(STAMINA));
-        assertEquals(65, initial.height(MANA));
-        assertEquals(78, initial.airHeight());
-        assertEquals(91, initial.rightHeight());
+        assertEquals(39, height(initial, SurvivalLayout.HUNGER));
+        assertEquals(52, height(initial, STAMINA));
+        assertEquals(65, height(initial, MANA));
+        assertEquals(78, height(initial, SurvivalLayout.AIR));
+        assertEquals(91, initial.frame.rightHeight());
         a.release();
         b.release();
         add(STAMINA, 10, true, Reading.resource(40, 100));
         add(MANA, 10, true, Reading.resource(30, 100));
         Stack next = frame(null, 39, 300);
-        assertEquals(-1, next.airHeight());
-        assertEquals(78, next.rightHeight());
-        assertEquals(initial.height(STAMINA), next.height(STAMINA));
-        assertEquals(initial.height(MANA), next.height(MANA));
+        assertEquals(-1, height(next, SurvivalLayout.AIR));
+        assertEquals(78, next.frame.rightHeight());
+        assertEquals(height(initial, STAMINA), height(next, STAMINA));
+        assertEquals(height(initial, MANA), height(next, MANA));
     }
 
     @Test void overridesAndTemporaryRevealsNeverRewriteTheOrder() {
         Registration a = add(STAMINA, 10, true, Reading.resource(100, 100));
         add(MANA, 20, true, Reading.resource(30, 100));
-        assertEquals(65, frame(null, 39, 80).height(MANA));
+        assertEquals(65, height(frame(null, 39, 80), MANA));
         layout.spacing(COMPACT);
-        assertEquals(52, frame(null, 39, 80).height(MANA));
+        assertEquals(52, height(frame(null, 39, 80), MANA));
         layout.spacing(MANA, FIXED);
-        assertEquals(65, frame(null, 39, 80).airHeight());
+        assertEquals(65, height(frame(null, 39, 80), SurvivalLayout.AIR));
         layout.spacing(STAMINA, FIXED);
-        assertEquals(78, frame(null, 39, 80).airHeight());
+        assertEquals(78, height(frame(null, 39, 80), SurvivalLayout.AIR));
         layout.spacing(STAMINA, null);
         assertTrue(a.feedback().confirmedShortage(1));
-        assertEquals(78, frame(null, 39, 80).airHeight());
+        assertEquals(78, height(frame(null, 39, 80), SurvivalLayout.AIR));
         time = 300;
-        assertEquals(65, frame(null, 39, 80).airHeight());
+        assertEquals(65, height(frame(null, 39, 80), SurvivalLayout.AIR));
         layout.spacing(FIXED);
-        assertEquals(65, frame(null, 39, 80).height(MANA));
+        assertEquals(65, height(frame(null, 39, 80), MANA));
         a.release();
-        assertEquals(52, frame(null, 39, 80).height(MANA));
+        assertEquals(52, height(frame(null, 39, 80), MANA));
     }
 
     @Test void absenceAndExplicitHidingAlwaysReleaseSpace() {
@@ -85,20 +91,20 @@ class SurvivalLayoutTest {
         add("test:pending", 1, true, Reading.PENDING);
         add(STAMINA, 10, false, Reading.resource(100, 100));
         add(MANA, 20, true, Reading.resource(40, 100));
-        assertEquals(52, frame(null, 39, 1).height(MANA));
+        assertEquals(52, height(frame(null, 39, 1), MANA));
         layout.spacing(FIXED);
-        assertEquals(65, frame(null, 39, 1).height(MANA));
+        assertEquals(65, height(frame(null, 39, 1), MANA));
         registry.configure(STAMINA, new FeedbackPolicy(HIDDEN, true, true, true, true, 1));
-        assertEquals(52, frame(null, 39, 1).height(MANA));
+        assertEquals(52, height(frame(null, 39, 1), MANA));
         layout.air(ORIGINAL);
-        assertEquals(-1, frame(null, 39, 1).airHeight());
+        assertEquals(-1, height(frame(null, 39, 1), SurvivalLayout.AIR));
     }
 
     @Test void signalAndLegacyPresenceShareOneTemporaryDecision() {
         add(STAMINA, 10, true, Reading.number(20));
         layout.hunger(ORIGINAL);
         assertEquals(ORIGINAL, frame(null, 49, 300).foodOwner);
-        assertEquals(39, frame("1.2.0", 49, 300).height(STAMINA));
+        assertEquals(39, height(frame("1.2.0", 49, 300), STAMINA));
         FoodClaim claim = registry.acquireFood("jafs");
         FoodClaim rejected = registry.acquireFood("other");
         assertFalse(rejected.active());
@@ -108,10 +114,10 @@ class SurvivalLayoutTest {
         layout.hunger(BARS);
         assertEquals(HIDDEN, frame(null, 39, 300).foodOwner);
         layout.hunger(ORIGINAL);
-        assertEquals(39, frame("1.2.0", 49, 300).height(STAMINA));
-        assertEquals(39, frame(null, 39, 300).height(STAMINA));
-        assertEquals(49, frame("newer", 49, 300).height(STAMINA));
-        assertEquals(59, frame("1.2.0", 59, 300).height(STAMINA));
+        assertEquals(39, height(frame("1.2.0", 49, 300), STAMINA));
+        assertEquals(39, height(frame(null, 39, 300), STAMINA));
+        assertEquals(49, height(frame("newer", 49, 300), STAMINA));
+        assertEquals(59, height(frame("1.2.0", 59, 300), STAMINA));
         claim.close();
         FoodClaim replacement = registry.acquireFood("jafs");
         claim.close();
@@ -119,9 +125,9 @@ class SurvivalLayoutTest {
         replacement.close();
         assertEquals(ORIGINAL, frame(null, 49, 300).foodOwner);
         layout.hunger(HIDDEN);
-        assertEquals(-1, frame(null, 39, 300).foodHeight());
+        assertEquals(-1, height(frame(null, 39, 300), SurvivalLayout.HUNGER));
         layout.hunger(BARS);
-        assertEquals(39, frame(null, 39, 300).foodHeight());
+        assertEquals(39, height(frame(null, 39, 300), SurvivalLayout.HUNGER));
     }
 
     @Test void fullManaUnderFoodHandoffMovesAirOnlyInCompact() {
@@ -130,10 +136,10 @@ class SurvivalLayoutTest {
         Stack automatic = frame("1.2.0", 49, 240);
         layout.spacing(COMPACT);
         Stack compact = frame("1.2.0", 49, 240);
-        assertEquals(39, automatic.height(STAMINA));
-        assertEquals(39, compact.height(STAMINA));
-        assertEquals(65, automatic.airHeight());
-        assertEquals(52, compact.airHeight());
+        assertEquals(39, height(automatic, STAMINA));
+        assertEquals(39, height(compact, STAMINA));
+        assertEquals(65, height(automatic, SurvivalLayout.AIR));
+        assertEquals(52, height(compact, SurvivalLayout.AIR));
     }
 
     @Test void failedReadsAndDrawsLeaveOtherRowsAndClaimsIntact() {
@@ -154,10 +160,11 @@ class SurvivalLayoutTest {
         assertTrue(claim.active());
         assertEquals(HIDDEN, next.foodOwner);
         assertEquals(ORIGINAL, next.airOwner);
-        next.start(52, 39);
-        registry.place(next);
+        next.start(52, 39, () -> 91);
+        registry.place(next, row -> PlanFixture.measure(row).outerWidth);
+        next.finish(427, 240);
         assertEquals(BARS, provider.display());
-        assertEquals(39, next.height(MANA));
+        assertEquals(39, height(next, MANA));
     }
 
     @Test void hiddenStillSuppressesVanillaBubblesAfterADrawFailure() {
@@ -173,10 +180,25 @@ class SurvivalLayoutTest {
         Stack hidden = layout.begin(39, null, false, 20, missing);
         assertTrue(hidden.suppressAir(false));
         assertTrue(hidden.suppressAir(true));
-        hidden.start(52, 39);
-        hidden.airPass();
-        assertEquals(-1, hidden.airHeight());
-        assertEquals(39, hidden.rightHeight());
+        hidden.start(52, 39, () -> 91);
+        hidden.airPass(() -> 91);
+        hidden.finish(427, 240);
+        assertEquals(-1, height(hidden, SurvivalLayout.AIR));
+        assertEquals(39, hidden.frame.rightHeight());
+    }
+
+    @Test void rightAnchorUsesMeasuredOutsideLabelsForFoodAndAir() {
+        layout.groups.group("corner", HudGroups.Anchor.TOP_RIGHT, HudGroups.Growth.DOWN, -4, 5);
+        layout.groups.assign(SurvivalLayout.HUNGER, "corner", 0);
+        layout.groups.assign(SurvivalLayout.AIR, "corner", 1);
+        Stack stack = layout.begin(39, null, false, 18, 290);
+        stack.foodPass(false, 39);
+        stack.start(39, 39, () -> 105);
+        stack.airPass(() -> 112);
+        stack.finish(320, 240);
+        assertEquals(211, stack.frame.box(SurvivalLayout.HUNGER).left);
+        assertEquals(204, stack.frame.box(SurvivalLayout.AIR).left);
+        assertEquals(39, stack.frame.rightHeight());
     }
 
     @Test void measuredToughnessGapKeepsShieldIconStationary() {

@@ -7,6 +7,7 @@ import com.mahghuuuls.justsomebars.core.DefenseFrame;
 import com.mahghuuuls.justsomebars.core.MeterPlan;
 import com.mahghuuuls.justsomebars.core.Presentation;
 import com.mahghuuuls.justsomebars.core.RatingSlot;
+import com.mahghuuuls.justsomebars.core.HudGroups;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
@@ -30,18 +31,20 @@ public final class DefensiveRow {
         shield.clear();
     }
 
-    public int measure(DefenseFrame ratings, int scale) {
+    public void measure(DefenseFrame ratings, int scale, HudGroups.Frame frame) {
         armor.measure(ratings.armor, ratings.fixedArmor, scale);
         toughness.measure(ratings.toughness, ratings.fixedToughness, scale);
         shield.measure(ratings.shielding, ratings.fixedShield, scale);
-        return Math.max(armor.slot.step(), Math.max(toughness.slot.step(), shield.slot.step()));
+        armor.place(frame, -30);
+        toughness.place(frame, -29);
+        shield.place(frame, -28);
     }
 
-    public void draw(int left, int bottom, int scale) {
+    public void draw(HudGroups.Frame frame, int scale) {
         HudDrawing.withState(() -> {
-            armor.draw(left, bottom, scale);
-            toughness.draw(left + armor.slot.width(), bottom, scale);
-            shield.draw(left + armor.slot.width() + toughness.slot.width(), bottom, scale);
+            armor.draw(frame, scale);
+            toughness.draw(frame, scale);
+            shield.draw(frame, scale);
         });
     }
 
@@ -78,8 +81,15 @@ public final class DefensiveRow {
             slot.measure(fixed, plan, spec, minimum, scale, Minecraft.getMinecraft().fontRenderer.FONT_HEIGHT);
         }
 
-        void draw(int x, int bottom, int scale) {
-            if (plan == null) return;
+        void place(HudGroups.Frame frame, int order) {
+            frame.rating(entry.id, order, slot.width(), slot.step() - last.gap, last.gap);
+        }
+
+        void draw(HudGroups.Frame frame, int scale) {
+            HudGroups.Box box = frame.box(entry.id);
+            if (plan == null || box == null) return;
+            int x = box.left;
+            int bottom = box.bottom;
             Minecraft mc = Minecraft.getMinecraft();
             int size = plan.iconSize;
             int height = Math.max(size, plan.labelHeight);

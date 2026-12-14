@@ -7,6 +7,7 @@ import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** Persistent choices live outside the frame. Presence and reservations never mutate them. */
 public final class SurvivalLayout {
@@ -17,7 +18,47 @@ public final class SurvivalLayout {
     public final MeterEffects effects = new MeterEffects();
     public final StyleBook styles = new StyleBook();
     public final Presentation presentation = new Presentation();
-    public static final int NONE = -1;
+    public HudGroups groups = new HudGroups();
+    private final Map<String, Display> owners = new HashMap<>();
+    private final Map<String, Boolean> hideFull = new HashMap<>();
+    private Set<String> known;
+    private int revision;
+    private Stack active;
+
+    public void resetPreferences() {
+        revision++;
+        known = null;
+        groups = new HudGroups();
+        owners.clear();
+        hideFull.clear();
+        overrides.clear();
+        presentation.reset();
+        styles.resetPreferences();
+        spacing = Spacing.AUTOMATIC;
+        bonus = HealthFrame.Bonus.BESIDE;
+        hunger = air = Display.BARS;
+    }
+
+    public int revision() { return revision; }
+    public void lock(Set<String> existing) { known = new java.util.HashSet<>(existing); }
+    public boolean pending(String id) {
+        return known != null && !id.startsWith("justsomebars:") && !known.contains(id);
+    }
+
+    public void setOwner(String id, Display display) { owners.put(id, display); }
+    public Display owner(String id, Display fallback) {
+        return pending(id) ? Display.HIDDEN : owners.getOrDefault(id, fallback);
+    }
+    public void hideFull(String id, boolean hide) { hideFull.put(id, hide); }
+
+    FeedbackPolicy policy(Entry entry) {
+        return new FeedbackPolicy(owner(entry.id, Display.BARS), hideFull.getOrDefault(entry.id, entry.hideWhenFull),
+                true, true, true, 1);
+    }
+
+    public Stack active() { return active; }
+    public void clearFrame() { active = null; }
+
     private final Map<String, Spacing> overrides = new HashMap<>();
     private Spacing spacing = Spacing.AUTOMATIC;
     private Display hunger = Display.BARS;
@@ -45,7 +86,8 @@ public final class SurvivalLayout {
     }
 
     public Stack begin(int base, String jafs, boolean signal, Integer food, Integer breath) {
-        return new Stack(base, jafs, signal, food, breath);
+        active = new Stack(base, jafs, signal, food, breath);
+        return active;
     }
 
     /** Coordinates are heights measured up from the bottom, using Forge's nine-pixel baseline. */
@@ -56,11 +98,10 @@ public final class SurvivalLayout {
         public final int breath;
         private final boolean legacyFood;
         private final int base;
-        private final Map<String, Integer> positions = new HashMap<>();
+        public final HudGroups.Frame frame = groups.new Frame();
+        private boolean drawFood;
         private int left;
         private int right;
-        private int foodHeight = NONE;
-        private int airHeight = NONE;
         private boolean reuseFood;
         private boolean started;
 
@@ -80,29 +121,30 @@ public final class SurvivalLayout {
         public void foodPass(boolean canceled, int height) {
             // JAFS 1.2.0 cancels FOOD at HIGHEST and leaves a ten-pixel placeholder for bubbles.
             reuseFood = legacyFood && canceled && height == base + 10;
-            if (!canceled && foodOwner == Display.BARS) foodHeight = height;
+            drawFood = !canceled && foodOwner == Display.BARS;
         }
 
-        public boolean start(int leftHeight, int rightHeight) {
+        public boolean start(int leftHeight, int rightHeight, java.util.function.Supplier<Integer> foodWidth) {
             if (started) return false;
             started = true;
             left = leftHeight;
             right = reuseFood && rightHeight == base + 10 ? base : rightHeight;
-            if (foodHeight != NONE) right = Math.max(right, foodHeight + presentation.get(HUNGER).step());
+            if (drawFood) addRight(HUNGER, Integer.MIN_VALUE, foodWidth.get());
             return true;
         }
 
-        void place(ProviderRow row) {
+        private void addRight(String id, int priority, Integer width) {
+            if (width == null) return;
+            Presentation.Spec spec = presentation.get(id);
+            frame.add(id, Entry.Side.RIGHT, priority, width, spec.height, spec.gap);
+        }
+
+        void place(ProviderRow row, java.util.function.ToIntFunction<ProviderRow> measure) {
             Entry entry = row.entry;
             if (row.reading.state != Reading.State.AVAILABLE) return;
             if (row.opacity <= 0 && !reserves(entry.id, entry.reserveWhenHidden)) return;
-            if (entry.side == Entry.Side.LEFT) {
-                positions.put(entry.id, left);
-                left += presentation.get(entry.id).step();
-            } else {
-                positions.put(entry.id, right);
-                right += presentation.get(entry.id).step();
-            }
+            Presentation.Spec spec = presentation.get(entry.id);
+            frame.add(entry.id, entry.side, entry.order, measure.applyAsInt(row), spec.height, spec.gap);
         }
 
         public boolean suppressAir(boolean underwater) {
@@ -110,16 +152,13 @@ public final class SurvivalLayout {
             return airOwner == Display.HIDDEN || (airOwner == Display.BARS && (breath < 300 || underwater));
         }
 
-        public void airPass() {
+        public void airPass(java.util.function.Supplier<Integer> airWidth) {
             if (airOwner != Display.BARS || (breath == 300 && !reserves(AIR, false))) return;
-            if (breath < 300) airHeight = right;
-            right += presentation.get(AIR).step();
+            addRight(AIR, Integer.MAX_VALUE, airWidth.get());
         }
 
-        public int foodHeight() { return foodHeight; }
-        public int airHeight() { return airHeight; }
-        public int height(String id) { return positions.getOrDefault(id, NONE); }
-        public int leftHeight() { return left; }
-        public int rightHeight() { return right; }
+        public void finish(int width, int height) {
+            frame.place(width, height, left, right);
+        }
     }
 }
