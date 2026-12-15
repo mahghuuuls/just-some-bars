@@ -73,8 +73,8 @@ public final class ProviderOverlay {
                 this::session, () -> System.nanoTime() / 1_000_000L, layout);
         ModContainer mod = Loader.instance().getIndexedModList().get("jafs");
         jafs = mod == null ? null : mod.getVersion();
-        if (jafs != null && !SurvivalLayout.knownFoodReservation(jafs)) {
-            LogManager.getLogger("justsomebars").warn("Untested JAFS version {}. Keeping food handoff.", jafs);
+        if (jafs != null && !"1.2.0".equals(jafs) && !"1.2.1".equals(jafs)) {
+            LogManager.getLogger("justsomebars").warn("Untested JAFS version {}. Checking food row spacing.", jafs);
         }
         registry.start();
         ((IReloadableResourceManager) mc.getResourceManager())

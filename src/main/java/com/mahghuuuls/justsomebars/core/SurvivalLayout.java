@@ -98,10 +98,6 @@ public final class SurvivalLayout {
         }
     }
 
-    public static boolean knownFoodReservation(String version) {
-        return "1.2.0".equals(version);
-    }
-
     public Stack begin(int base, String jafs, boolean signal, Integer food, Integer breath) {
         active = new Stack(base, jafs, signal, food, breath);
         return active;
@@ -113,7 +109,7 @@ public final class SurvivalLayout {
         public final Display airOwner;
         public final int food;
         public final int breath;
-        private final boolean legacyFood;
+        private final boolean jafsPresent;
         private final int base;
         public final HudGroups.Frame frame = groups.new Frame();
         private boolean drawFood;
@@ -124,10 +120,10 @@ public final class SurvivalLayout {
 
         private Stack(int base, String jafs, boolean signal, Integer food, Integer breath) {
             this.base = base;
-            legacyFood = knownFoodReservation(jafs);
+            jafsPresent = jafs != null;
             this.food = food == null ? 0 : Math.max(0, Math.min(20, food));
             this.breath = breath == null ? 300 : Math.max(0, Math.min(300, breath));
-            foodOwner = signal || jafs != null ? Display.HIDDEN : available(hunger, food);
+            foodOwner = signal || jafsPresent ? Display.HIDDEN : available(hunger, food);
             airOwner = available(air, breath);
         }
 
@@ -136,8 +132,8 @@ public final class SurvivalLayout {
         }
 
         public void foodPass(boolean canceled, int height) {
-            // JAFS 1.2.0 cancels FOOD at HIGHEST and leaves a ten-pixel placeholder for bubbles.
-            reuseFood = legacyFood && canceled && height == base + 10;
+            // JAFS cancels FOOD and reserves the vanilla ten pixels for air. Recheck at start.
+            reuseFood = jafsPresent && canceled && height == base + 10;
             drawFood = !canceled && foodOwner == Display.BARS;
         }
 

@@ -116,7 +116,7 @@ class SurvivalLayoutTest {
         layout.hunger(ORIGINAL);
         assertEquals(39, height(frame("1.2.0", 49, 300), STAMINA));
         assertEquals(39, height(frame(null, 39, 300), STAMINA));
-        assertEquals(49, height(frame("newer", 49, 300), STAMINA));
+        assertEquals(39, height(frame("newer", 49, 300), STAMINA));
         assertEquals(59, height(frame("1.2.0", 59, 300), STAMINA));
         claim.close();
         FoodClaim replacement = registry.acquireFood("jafs");
@@ -128,6 +128,37 @@ class SurvivalLayoutTest {
         assertEquals(-1, height(frame(null, 39, 300), SurvivalLayout.HUNGER));
         layout.hunger(BARS);
         assertEquals(39, height(frame(null, 39, 300), SurvivalLayout.HUNGER));
+    }
+
+    @Test void jafsReusesTheMeasuredRowAcrossVersions() {
+        add(STAMINA, 10, true, Reading.number(20));
+        for (String version : new String[]{"1.0.0", "1.1.0", "1.2.0", "1.2.1", "future"}) {
+            Stack land = frame(version, 49, 300);
+            assertEquals(39, height(land, STAMINA), version);
+            assertEquals(-1, height(land, SurvivalLayout.HUNGER), version);
+            Stack water = frame(version, 49, 180);
+            assertEquals(39, height(water, STAMINA), version);
+            assertEquals(52, height(water, SurvivalLayout.AIR), version);
+        }
+    }
+
+    @Test void otherReservationsSurviveMissingOrChangedFoodPass() {
+        assertEquals(69, rightHeight("1.2.1", null, 39, 69)); // mounted
+        assertEquals(49, rightHeight("1.2.1", null, 39, 49));
+        assertEquals(49, rightHeight(null, true, 49, 49));
+        assertEquals(49, rightHeight("1.2.1", false, 49, 49));
+        assertEquals(59, rightHeight("1.2.1", true, 49, 59));
+        assertEquals(49, rightHeight("1.2.1", true, 39, 49));
+        assertEquals(39, rightHeight("1.2.1", true, 39, 39));
+        assertEquals(39, rightHeight("1.2.1", true, 49, 49));
+    }
+
+    private int rightHeight(String jafs, Boolean canceled, int foodHeight, int atLayout) {
+        Stack stack = layout.begin(39, jafs, false, 15, 300);
+        if (canceled != null) stack.foodPass(canceled, foodHeight);
+        stack.start(52, atLayout, () -> 91);
+        stack.finish(427, 240);
+        return stack.frame.rightHeight();
     }
 
     @Test void fullManaUnderFoodHandoffMovesAirOnlyInCompact() {

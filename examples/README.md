@@ -26,7 +26,9 @@ The default shortage highlight lasts 300 ms. Separate resources do not share the
 
 The optional last Entry constructor argument, reserveWhenHidden, recommends whether Automatic spacing keeps a slot while a resource temporarily fades. The earlier constructors default to true. Fixed reserves available slots and Compact closes them. Per-entry choices take precedence. Explicitly hidden, absent, released and native entries reserve no JSB slot. In the default groups lower order numbers are closer to the hotbar. Other groups follow their anchor and growth direction. Use 10 for stamina and 20 for mana. Saved order wins a tie with a suggestion. Remaining ties use the namespaced ID.
 
-A client replacing hunger can call `FoodClaim claim = Hud.claimFood(1, "jafs");` after both mods initialize. Check `claim.active()` and call `claim.close()` on removal. Keep this optional extension behind a linkage guard on older builds. JSB hides the vanilla food row and skips its own replacement while claimed. Providers keep drawing their own food UI and should leave the shared height alone. JAFS 1.2.0 already suppresses vanilla food and reserves ten pixels. Its presence also triggers the handoff without the new call. Neither path writes a player preference.
+A client replacing hunger can call `FoodClaim claim = Hud.claimFood(1, "examplemod");` after both mods initialize. Check `claim.active()` for ownership and call `claim.close()` on removal. An active claim does not guarantee that JSB manages the current frame. Keep this optional extension behind a linkage guard on older builds. JSB skips its hunger replacement while claimed. Providers keep drawing their own food UI.
+
+JAFS needs no API call. JSB detects it and hides hunger without changing saved preferences. When JAFS cancels FOOD and reserves exactly ten pixels above the starting height, JSB reuses that space only if the height is unchanged when layout begins.
 
 ## Optional markers and damage trails
 
