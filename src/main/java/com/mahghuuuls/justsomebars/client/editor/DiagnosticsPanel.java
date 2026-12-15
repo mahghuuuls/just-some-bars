@@ -172,6 +172,9 @@ final class DiagnosticsPanel extends Gui {
             case FOOD_CLAIM: return "Food hidden by integration";
             case NO_ANCHOR: return "Original shield needs armor";
             case UNVERIFIED: return "Potion Core hook unavailable";
+            case UNAVAILABLE: return "Definition unavailable";
+            case NOT_GRANTED: return "No display grant this frame";
+            case SAMPLE: return "Editor sample";
             case MOD_MISSING: return "Integration missing";
             case ZERO: return "Hidden at zero";
             case CANCELED: return "Canceled externally";

@@ -48,6 +48,7 @@ final class AppearancePanel extends Gui {
     private static final String[] NAMES = {"Fill", "Track", "Frame", "Text", "Trail"};
     private final Minecraft mc = Minecraft.getMinecraft();
     private final LayoutDraft draft;
+    StatusPicker picker;
     private final StyleBook styles;
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     private final Map<String, Reading> readings = new LinkedHashMap<>();
@@ -135,7 +136,7 @@ final class AppearancePanel extends Gui {
 
     String hint() {
         if (input != null) return prompt + "   Enter confirms. Esc cancels.";
-        return "* Edited. Right-click a setting to inherit.";
+        return "* Override. Right-click to inherit. Save * = unsaved.";
     }
 
     String status(boolean edited) {
@@ -145,6 +146,8 @@ final class AppearancePanel extends Gui {
         if (tab == 3) return "Pick a color or enter #RRGGBB / #AARRGGBB.";
         if (provider() && owner() == Display.ORIGINAL) return "Original needs a HUD from the provider.";
         if (owner() == Display.HIDDEN && tab == 1) return "Hidden even during shortage flashes.";
+        if (tab == 1 && com.mahghuuuls.justsomebars.core.StatusKey.parse(id) != null)
+            return "Tests are temporary. Space reveals the HUD.";
         if (tab == 1) return "Fixed keeps a hidden row's space. Compact closes it.";
         if (tab == 2) return global ? "Global styles apply to rows without overrides." : rangeInfo();
         if (rating() && tab >= 4) return "Ratings have no bar or damage trail.";
@@ -277,10 +280,19 @@ final class AppearancePanel extends Gui {
         cycle(1, null, "spacing", "All gaps ", "AUTOMATIC", "AUTOMATIC", "FIXED", "COMPACT");
         cycle(2, id, "spacing", "Gap ", draft.value(null, "spacing", "AUTOMATIC"), "AUTOMATIC", "FIXED", "COMPACT");
         if (rating() || id.equals(MeterDrawing.AIR.id)) toggle(3, "always", "Always", false);
-        if (provider() && readings.get(id).range == Reading.Range.MAXIMUM) {
+        com.mahghuuuls.justsomebars.core.StatusKey key = com.mahghuuuls.justsomebars.core.StatusKey.parse(id);
+        if (key != null) {
+            toggle(8, "textAbove", "Text above", false);
+            cell(5, "Test " + picker.sampleName(id), () -> picker.cycleSample(id), null);
+            if (key.kind == com.mahghuuuls.justsomebars.core.StatusKey.Kind.STATUS) {
+                cell(6, "Test time " + picker.duration() + "s", () -> picker.cycleTime(id), null);
+            }
+        }
+        if ((provider() || key != null) && readings.get(id).range == Reading.Range.MAXIMUM) {
             toggle(3, "hideFull", "Hide full", entries.get(id).hideWhenFull);
         }
-        if (rating() || entries.get(id) != null && entries.get(id).icon != null) toggle(4, "icon", "Icon", true);
+        if (rating() || com.mahghuuuls.justsomebars.core.StatusKey.parse(id) != null
+                || entries.get(id) != null && entries.get(id).icon != null) toggle(4, "icon", "Icon", true);
         if (bonus() || id.equals(MeterDrawing.HEALTH.id)) {
             cycle(5, null, "absorption", "Bonus ", "BESIDE", "BESIDE", "SEPARATE", "OVERLAY", "HIDDEN");
         }
@@ -465,8 +477,10 @@ final class AppearancePanel extends Gui {
             } else add(x, -22, 50, TABS[i], () -> { tab = choice; sample = null; }, null);
         }
         if (!layout()) {
-            drawRect(left - 4, top - 1, left + 312, top + 135, 0xe0151515);
+            drawRect(left - 4, top - 1, left + 312, top + 135, 0xff151515);
             List<String> rows = new ArrayList<>(readings.keySet());
+            rows.removeIf(key -> com.mahghuuuls.justsomebars.core.StatusKey.parse(key) != null
+                    && !draft.preview.selections.contains(key));
             if (!shieldAvailable) rows.remove(SHIELD);
             add(0, 0, 104, "Row > " + name(label), () -> {
                 actions.select(rows.get((rows.indexOf(id) + 1) % rows.size()));
@@ -474,7 +488,7 @@ final class AppearancePanel extends Gui {
                 index = 0;
             }, null);
             add(106, 0, 72, all ? "Show all: on" : "Show all: off", actions::show, null);
-            add(180, 0, 64, percent >= 0 ? "Test " + percent + "%" : (all ? "Samples" : "Live"), actions::level, null);
+            add(180, 0, 64, percent >= 0 ? "All " + percent + "%" : (all ? "Samples" : "Test all"), actions::level, null);
             add(246, 0, 62, top == 23 ? "Panel v" : "Panel ^", actions::flip, null);
             switch (tab) {
                 case 1: display(); break;

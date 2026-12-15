@@ -26,12 +26,17 @@ public final class MeterPlan {
 
     public MeterPlan(Entry entry, Reading reading, Spec spec, int guiScale, int space,
                      int fontHeight, ToIntFunction<String> measure, boolean bonus) {
+        this(entry, reading, spec, guiScale, space, fontHeight, measure, bonus, entry.icon != null);
+    }
+
+    public MeterPlan(Entry entry, Reading reading, Spec spec, int guiScale, int space,
+                     int fontHeight, ToIntFunction<String> measure, boolean bonus, boolean hasIcon) {
         if (reading.state != Reading.State.AVAILABLE) throw new IllegalArgumentException("Missing reading");
         mode = resolve(entry, reading, spec);
         content = !bonus && LabelFormat.eligible(spec.content, reading) ? spec.content : Content.CURRENT;
         width = spec.width;
         height = spec.height;
-        iconSize = spec.icon && entry.icon != null ? spec.iconSize : 0;
+        iconSize = spec.icon && hasIcon ? spec.iconSize : 0;
         int iconArea = iconSize == 0 ? 0 : iconSize + 2;
         scale = spec.textScale(guiScale);
         int inner = width - 4;

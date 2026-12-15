@@ -33,7 +33,7 @@ public final class EditorAccess implements IModGuiFactory {
 
     private static LayoutScreen open(GuiScreen parent, boolean diagnostics) {
         return new LayoutScreen(parent, ClientSetup.files, ClientSetup.LAYOUT, diagnostics, ClientSetup.providers.registered(),
-                clipboard, ClientSetup::inventory);
+                clipboard, ClientSetup::inventory, ClientSetup.providers.statuses);
     }
 
     static void register() {
@@ -45,19 +45,21 @@ public final class EditorAccess implements IModGuiFactory {
 
     public static final class OpenCommand extends CommandBase {
         private final KeyBinding key = new KeyBinding("Edit HUD layout", Keyboard.KEY_NONE, "Just Some Bars");
-        private boolean pending, diagnostics;
+        private boolean pending, diagnostics, statuses;
 
         @Override public String getName() { return "jsb"; }
-        @Override public String getUsage(ICommandSender sender) { return "/jsb [diagnostics]"; }
+        @Override public String getUsage(ICommandSender sender) { return "/jsb [diagnostics|statusworks]"; }
         @Override public int getRequiredPermissionLevel() { return 0; }
 
         @Override
         public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws WrongUsageException {
-            if (args.length > 1 || args.length == 1 && !"diagnostics".equalsIgnoreCase(args[0])) {
+            if (args.length > 1 || args.length == 1 && !"diagnostics".equalsIgnoreCase(args[0])
+                    && !"statusworks".equalsIgnoreCase(args[0])) {
                 throw new WrongUsageException(getUsage(sender));
             }
             pending = true;
-            diagnostics = args.length == 1;
+            statuses = args.length == 1 && "statusworks".equalsIgnoreCase(args[0]);
+            diagnostics = args.length == 1 && !statuses;
         }
 
         // GuiChat closes itself after command dispatch.
@@ -68,8 +70,12 @@ public final class EditorAccess implements IModGuiFactory {
             while (key.isPressed()) if (mc.currentScreen == null) pending = true;
             if (!pending) return;
             pending = false;
-            if (mc.player != null) mc.displayGuiScreen(open(null, diagnostics));
-            diagnostics = false;
+            if (mc.player != null) {
+                LayoutScreen screen = open(null, diagnostics);
+                mc.displayGuiScreen(screen);
+                if (statuses) screen.openStatuses();
+            }
+            diagnostics = statuses = false;
         }
     }
 }

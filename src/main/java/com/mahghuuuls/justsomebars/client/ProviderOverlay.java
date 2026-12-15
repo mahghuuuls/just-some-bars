@@ -36,6 +36,10 @@ import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType
 import static net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.AIR;
 
 public final class ProviderOverlay {
+    final com.mahghuuuls.justsomebars.client.integration.StatusBoard statuses =
+            com.mahghuuuls.justsomebars.client.integration.StatusBoard.detect();
+    private final com.mahghuuuls.justsomebars.client.render.StatusDrawing statusDrawing =
+            new com.mahghuuuls.justsomebars.client.render.StatusDrawing();
     private final Minecraft mc = Minecraft.getMinecraft();
     private final ProviderRegistry registry;
     private Object token;
@@ -105,7 +109,10 @@ public final class ProviderOverlay {
 
     @SubscribeEvent
     public void tick(TickEvent.ClientTickEvent event) {
-        session();
+        if (session() == null) {
+            statuses.refresh(null, false);
+            statusDrawing.reset(null);
+        }
         if (mc.player != null && event.phase == TickEvent.Phase.END) {
             java.util.List<String> pending = null;
             for (String id : registered()) {
@@ -134,6 +141,13 @@ public final class ProviderOverlay {
             layout = editor == null ? ClientSetup.LAYOUT : editor.preview();
             layout.clearFrame();
             screen = event.getResolution();
+            Object identity = session();
+            statusDrawing.reset(identity);
+            statuses.refresh(identity, editor != null || !layout.selections.isEmpty());
+            if (current() && !(mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory)
+                    && !(mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiContainerCreative)) {
+                statuses.capture(layout);
+            }
             registry.capture(layout);
             if (editor != null) {
                 editor.foodClaimed(jafs != null || registry.foodClaimed());
@@ -205,6 +219,7 @@ public final class ProviderOverlay {
                 () -> food.read(() -> width(MeterDrawing.FOOD, Reading.resource(stack.food, 20))))) return;
         if (editor == null) registry.place(stack, row -> width(row.entry, row.reading));
         else registry.place(stack, row -> width(row.entry, row.reading), editor::sample);
+        statusDrawing.place(statuses, layout, stack.frame, screen, editor, ClientSetup.trace());
         if (airPass) stack.airPass(() -> air.read(() -> width(MeterDrawing.AIR, Reading.resource(stack.breath, 300))));
         stack.finish(screen.getScaledWidth(), screen.getScaledHeight());
         GuiIngameForge.left_height = stack.frame.leftHeight();
@@ -262,6 +277,7 @@ public final class ProviderOverlay {
                 if (trace != null) trace.drawn(SurvivalLayout.AIR);
             });
         }
+        statusDrawing.draw(statuses, stack.frame, screen, trace);
         registry.draw(row -> {
             Box box = stack.frame.box(row.entry.id);
             if (box == null || row.opacity <= 0) return;

@@ -14,7 +14,7 @@ final class Preferences {
     private static final Set<String> STYLE = keys("fill frame");
     private static final Set<String> EFFECTS = keys("stepped flash pulse fade trail marker tint stops trailStyle"
             + " holdMs durationMs intensity trailOpacity trailColor color background border text");
-    private static final Set<String> DISPLAY = keys("always order group hideFull icon mode owner content format");
+    private static final Set<String> DISPLAY = keys("always order group hideFull icon mode owner content format selected textAbove");
 
     private static Set<String> keys(String list) {
         return new HashSet<>(Arrays.asList(list.split(" ")));

@@ -1,5 +1,7 @@
 # JAWMS development handoff
 
+To build JSB itself, place the Statusworks 1.6.0 development JAR in `dev-libs/statusworks-1.6.0-dev.jar` (SHA-256 `0f60dbd1930b3d0077d44e77311b9f741f2be5a520cd5eefd06ad4a96560b1ee`). This local compile and test dependency is excluded from JSB's packaged mod. It is optional for players and unnecessary when building a provider against JSB's API alone. See [Statusworks selection](layouts.md#statusworks-selection).
+
 Minecraft 1.12.2, Java 8, draft generation 1. This example covers registration, ownership and confirmed shortages. It makes no claim about an existing JAWMS build.
 
 Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.java) with only `build/libs/justsomebars-1.0.0-api.jar` on the compile classpath. In a Forge project use `compileOnly files('libs/justsomebars-1.0.0-api.jar')`. Never ship that JAR or copy JSB classes into the addon. Install the full JSB mod on the client for paired testing. Use the dev JAR for an MCP development launch. The version number is provisional.

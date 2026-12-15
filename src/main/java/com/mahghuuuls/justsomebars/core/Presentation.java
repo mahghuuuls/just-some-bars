@@ -31,7 +31,7 @@ public final class Presentation {
         public final Mode mode;
         public final Content content;
         public final Format format;
-        public final boolean icon;
+        public final boolean icon, textAbove;
         public final int width, height, iconSize, gap, textPercent;
 
         private Spec(Choice choice, EnumMap<Dimension, Integer> defaults) {
@@ -39,6 +39,7 @@ public final class Presentation {
             content = choice.content;
             format = choice.format;
             icon = choice.icon;
+            textAbove = choice.textAbove;
             width = choice.sizes.getOrDefault(Dimension.WIDTH, defaults.get(Dimension.WIDTH));
             height = choice.sizes.getOrDefault(Dimension.HEIGHT, defaults.get(Dimension.HEIGHT));
             iconSize = choice.sizes.getOrDefault(Dimension.ICON, defaults.get(Dimension.ICON));
@@ -70,6 +71,7 @@ public final class Presentation {
         Content content = Content.CURRENT;
         Format format = Format.AUTOMATIC;
         boolean icon = true;
+        boolean textAbove;
         final EnumMap<Dimension, Integer> sizes = new EnumMap<>(Dimension.class);
     }
 
@@ -94,6 +96,10 @@ public final class Presentation {
 
     /** Null mode inherits the entry recommendation. Icon visibility is independent. */
     public void select(String id, Mode mode, Content content, Format format, boolean icon) {
+        select(id, mode, content, format, icon, false);
+    }
+
+    public void select(String id, Mode mode, Content content, Format format, boolean icon, boolean textAbove) {
         Objects.requireNonNull(content);
         Objects.requireNonNull(format);
         Choice choice = choices.computeIfAbsent(id, key -> new Choice());
@@ -101,6 +107,7 @@ public final class Presentation {
         choice.content = content;
         choice.format = format;
         choice.icon = icon;
+        choice.textAbove = textAbove;
         resolved.put(id, new Spec(choice, defaults));
     }
 

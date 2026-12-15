@@ -24,12 +24,14 @@ public final class SurvivalLayout {
     private final Map<String, FeedbackPolicy> feedback = new HashMap<>();
     private final Set<String> always = new java.util.HashSet<>();
     private Set<String> known;
+    public final java.util.Set<String> selections = new java.util.TreeSet<>();
     private int revision;
     private Stack active;
 
     public void resetPreferences() {
         revision++;
         known = null;
+        selections.clear();
         groups = new HudGroups();
         owners.clear();
         hideFull.clear();

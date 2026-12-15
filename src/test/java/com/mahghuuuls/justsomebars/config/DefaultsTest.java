@@ -17,6 +17,43 @@ class DefaultsTest {
     @TempDir Path root;
     private final SurvivalLayout live = new SurvivalLayout();
     private static final String MANA = "sample:mana";
+
+    @Test void statusSelectionsSurviveHistoryLockExportAndReloadWithoutInstances() throws Exception {
+        String pool = "justsomebars:sw/pool/demo:twin";
+        String mark = "justsomebars:sw/mark/demo:twin";
+        LayoutDraft d = reload();
+        d.set(pool, "selected", "true");
+        assertFalse(d.preview.presentation.get(pool).textAbove);
+        d.set(pool, "textAbove", "true");
+        d.set(pool, "color", "#123456");
+        d.set(mark, "selected", "true");
+        d.undo();
+        assertEquals(Collections.singleton(pool), d.preview.selections);
+        d.redo();
+        d.toggleLock(Collections.emptyList());
+        d.apply(live);
+        assertEquals(2, reload().preview.selections.size());
+        Path exported = root.resolve("exports").resolve(d.export());
+        String json = new String(Files.readAllBytes(exported), UTF_8);
+        assertFalse(json.contains("lock"));
+        assertFalse(json.contains("participant"));
+        write("player", "{'schema':1}");
+        write("pack", json);
+        LayoutDraft imported = reload();
+        assertEquals(2, imported.preview.selections.size());
+        assertEquals("#123456", imported.value(pool, "color", ""));
+        assertTrue(imported.preview.presentation.get(pool).textAbove);
+        assertFalse(imported.preview.presentation.get(mark).textAbove);
+        imported.set(pool, "textAbove", "false");
+        assertFalse(imported.preview.presentation.get(pool).textAbove);
+        imported.undo();
+        assertTrue(imported.preview.presentation.get(pool).textAbove);
+        assertEquals("", imported.value(mark, "color", ""));
+        imported.set(pool, "selected", "false");
+        assertEquals(Collections.singleton(mark), imported.preview.selections);
+        imported.set(pool, "selected", null);
+        assertEquals(2, imported.preview.selections.size());
+    }
     private static final String PACK = "{'schema':1,'groups':{'right':{'x':3}},'global':{'frame':'art:steel'},"
             + "'entries':{'sample:mana':{'group':'right','fill':'art:wave','color':'#000099','order':4},"
             + "'sample:new':{'order':8}}}";

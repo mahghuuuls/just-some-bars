@@ -43,7 +43,7 @@ public final class DiagnosticReport {
     public static String ruleSource(LayoutDraft draft, HudTrace.Row row) {
         if (row.rule == HudTrace.Rule.UNKNOWN) return null;
         if (row.rule == HudTrace.Rule.ABSORPTION) return origin(draft, null, "absorption");
-        if (!row.id.startsWith("justsomebars:")) return origin(draft, row.id, "hideFull");
+        if (row.rule == HudTrace.Rule.HIDE_FULL || !row.id.startsWith("justsomebars:")) return origin(draft, row.id, "hideFull");
         if (row.rule == HudTrace.Rule.AVAILABLE) return null;
         return origin(draft, row.id, "always");
     }

@@ -60,19 +60,20 @@ public final class MeterDrawing {
         Spec spec;
         Reading last;
         int guiScale, space;
-        boolean unicode;
+        boolean unicode, itemIcon;
         FontRenderer font;
 
         Cache(Entry entry) {
             icon = entry.icon == null ? null : new ResourceLocation(entry.icon);
         }
 
-        MeterPlan measure(Entry entry, Reading r, Spec settings, int scale, int available, FontRenderer renderer) {
-            if (plan != null && settings == spec && guiScale == scale && space == available
+        MeterPlan measure(Entry entry, Reading r, Spec settings, int scale, int available, FontRenderer renderer, boolean item) {
+            if (plan != null && itemIcon == item && settings == spec && guiScale == scale && space == available
                     && font == renderer && unicode == renderer.getUnicodeFlag() && last.range == r.range
                     && last.value == r.value && last.low == r.low && last.high == r.high) return plan;
             plan = new MeterPlan(entry, r, settings, scale, available, renderer.FONT_HEIGHT, renderer::getStringWidth,
-                    entry == BONUS || entry == BADGE);
+                    entry == BONUS || entry == BADGE, item || entry.icon != null);
+            itemIcon = item;
             last = r;
             spec = settings;
             guiScale = scale;
@@ -89,8 +90,12 @@ public final class MeterDrawing {
     }
 
     public static MeterPlan measure(Entry entry, Reading r, Spec settings, int scale, int space) {
+        return measure(entry, r, settings, scale, space, false);
+    }
+
+    static MeterPlan measure(Entry entry, Reading r, Spec settings, int scale, int space, boolean item) {
         return CACHE.computeIfAbsent(entry, Cache::new).measure(entry, r, settings, scale, space,
-                Minecraft.getMinecraft().fontRenderer);
+                Minecraft.getMinecraft().fontRenderer, item);
     }
 
     public static void draw(Entry entry, Reading reading, Spec spec, Box box, ScaledResolution screen,
@@ -100,11 +105,23 @@ public final class MeterDrawing {
 
     public static void draw(Entry entry, Reading reading, Spec spec, Box box, ScaledResolution screen,
                             float opacity, float highlight, Frame effects) {
+        draw(entry, reading, spec, box, screen, opacity, highlight, effects, null);
+    }
+
+    static int iconOffset(int height, int iconSize) {
+        // Match the meter's bottom inset when an oversized icon determines the row height.
+        return iconSize > height ? Math.floorDiv(height - iconSize, 2) : (height - iconSize + 1) / 2;
+    }
+
+    interface ItemIcon { void draw(int x, int y, int size); }
+
+    static void draw(Entry entry, Reading reading, Spec spec, Box box, ScaledResolution screen,
+                     float opacity, float highlight, Frame effects, ItemIcon item) {
         Minecraft mc = Minecraft.getMinecraft();
         int scale = screen.getScaleFactor();
         int center = box.edge(entry.side);
         int bottom = box.bottom;
-        MeterPlan plan = measure(entry, reading, spec, scale, screen.getScaledWidth() / 2);
+        MeterPlan plan = measure(entry, reading, spec, scale, screen.getScaledWidth() / 2, item != null);
         boolean left = entry.side == Side.LEFT;
         int x = left ? center - plan.width : center;
         int top = bottom - plan.height;
@@ -112,9 +129,13 @@ public final class MeterDrawing {
         HudDrawing.withState(() -> {
             if (plan.iconSize > 0) {
                 GlStateManager.color(1, 1, 1, opacity);
-                mc.getTextureManager().bindTexture(CACHE.get(entry).icon);
-                drawIcon(entry, left ? edge : edge - plan.iconSize,
-                        top + (plan.height - plan.iconSize + 1) / 2, plan.iconSize);
+                int iconX = left ? edge : edge - plan.iconSize;
+                int iconY = top + iconOffset(plan.height, plan.iconSize);
+                if (item != null) item.draw(iconX, iconY, plan.iconSize);
+                else {
+                    mc.getTextureManager().bindTexture(CACHE.get(entry).icon);
+                    drawIcon(entry, iconX, iconY, plan.iconSize);
+                }
             }
             if (plan.mode != Mode.VALUE) {
                 int background = background(entry);

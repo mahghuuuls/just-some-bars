@@ -51,3 +51,23 @@ Open `/jsb`, select a row, then choose **Defaults**. With a pack installed, clic
 Lock pack updates to freeze the inherited layer. New providers wait under **New** without taking space. Enable one there, or unlock to follow pack updates again. A reset to the pack while locked takes the current pack values for the chosen scope. A built-in reset records exceptions in `player.json` under `builtins`. Returning to pack defaults clears the corresponding exceptions. Notification receipts live in `notices.json`.
 
 **Validate Configuration** reads the files on disk and reports errors without saving. **Export as Modpack Defaults** writes a new schema 1 file under `config/justsomebars/exports/` using the current draft. Review it and distribute it as `config/justsomebars/pack.json`. Leave personal files and notification receipts out of the pack.
+
+## Statusworks selection
+
+Use **Statusworks** on Layout or type `/jsb statusworks`. Search by name, kind or ID. Choose Add, then Edit to style the row. Choose Remove to give it back to Statusworks. Back to editor keeps the draft. Save applies it. To enter an ID before the server is ready, select its kind and type the exact ID, then press Add ID. Unknown and restricted entries remain unavailable. No shield is selected by default.
+
+Icons sit beside the bar on the same edge as other HUD icons. **Display → Text above** defaults to Off. Turn it on for an individual entry to show its full caption above the bar. With it off, entries without artwork, mark targets and paused timers keep identifying text alongside the bar. An indicator with no numeric reading retains its text. Right-click the setting to inherit the pack choice.
+
+Each key starts with `justsomebars:sw/`, followed by the kind (pool, status, cooldown or mark), a slash and the complete definition ID. For example, a pack can supply the following defaults.
+
+```json
+{
+  "schema": 1,
+  "entries": {
+    "justsomebars:sw/pool/example:ward": {"selected": true, "mode": "INSIDE"},
+    "justsomebars:sw/cooldown/example:dash": {"selected": true, "group": "right", "textAbove": true}
+  }
+}
+```
+
+The provider must permit the definition. An inactive entry leaves no gap. Zero is still a value. Timers use seconds and only use proportional fill with a matching total. Multiple marks share their definition's settings. Only the live screen knows the people involved. Paused and untimed examples on Display are temporary.

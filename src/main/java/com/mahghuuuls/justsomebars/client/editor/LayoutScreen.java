@@ -29,6 +29,14 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class LayoutScreen extends GuiScreen {
+    private final StatusPicker picker;
+    public void openStatuses() { picker.show(); }
+
+    public List<com.mahghuuuls.justsomebars.client.integration.StatusBoard.Value> statusPreview(
+            com.mahghuuuls.justsomebars.client.integration.StatusBoard.Definition def,
+            List<com.mahghuuuls.justsomebars.client.integration.StatusBoard.Value> values) {
+        return picker.preview(def, values, all, percent);
+    }
     private static final String[] FIELDS = {"X", "Y", "Width", "Height", "Icon", "Text %", "Gap"};
     private final GuiScreen parent;
     private final LayoutDraft draft;
@@ -52,7 +60,8 @@ public final class LayoutScreen extends GuiScreen {
 
     public LayoutScreen(GuiScreen parent, HudFiles files, SurvivalLayout live, boolean direct, java.util.Set<String> registered,
                         java.util.function.Consumer<String> clipboard,
-                        java.util.function.Consumer<com.mahghuuuls.justsomebars.core.HudTrace> inventory) {
+                        java.util.function.Consumer<com.mahghuuuls.justsomebars.core.HudTrace> inventory,
+                        com.mahghuuuls.justsomebars.client.integration.StatusBoard statuses) {
         this.parent = parent;
         this.live = live;
         this.draft = new LayoutDraft(files);
@@ -65,6 +74,11 @@ public final class LayoutScreen extends GuiScreen {
             return null;
         });
         appearance = new AppearancePanel(draft, live.styles);
+        picker = new StatusPicker(draft, statuses, id -> {
+            selected = id;
+            sync();
+        });
+        appearance.picker = picker;
         if (parent != null) percent = 50;
     }
 
@@ -126,6 +140,7 @@ public final class LayoutScreen extends GuiScreen {
         left = (width - 308) / 2;
         top = bottom ? height - 139 : 23;
         appearance.init(left, top);
+        picker.init(left, top);
         buttonList.clear();
         button(0, 0, 94, "");
         button(96, 0, 86, "");
@@ -139,14 +154,15 @@ public final class LayoutScreen extends GuiScreen {
             fields[i] = new GuiTextField(i, fontRenderer, left + 1 + x, top + 56, i < 2 ? 46 : 40, 16);
             fields[i].setMaxStringLength(i < 2 ? 6 : 5);
         }
-        button(0, 75, 98, "");
-        button(100, 75, 116, "");
-        button(218, 75, 90, "");
+        button(0, 75, 64, "");
+        button(66, 75, 75, "");
+        button(143, 75, 72, "");
         button(0, 96, 48, "Undo");
         button(50, 96, 48, "Redo");
         button(100, 96, 82, "Defaults");
         button(184, 96, 60, "Discard");
         button(246, 96, 62, "Save");
+        button(217, 75, 91, "+ Statusworks");
         focus = -1;
         sync();
     }
@@ -203,6 +219,7 @@ public final class LayoutScreen extends GuiScreen {
             case 11: draft.redo(); break;
             case 12: defaults.show(selected, label(selected)); break;
             case 13: mc.displayGuiScreen(parent); return;
+            case 15: openStatuses(); break;
             case 14:
                 try {
                     draft.apply(live);
@@ -264,6 +281,10 @@ public final class LayoutScreen extends GuiScreen {
     }
 
     @Override protected void keyTyped(char c, int key) {
+        if (picker.open) {
+            picker.key(c, key);
+            return;
+        }
         if (diagnostics.open) {
             if (key == Keyboard.KEY_ESCAPE) diagnostics.back();
             return;
@@ -311,6 +332,10 @@ public final class LayoutScreen extends GuiScreen {
     }
 
     @Override protected void mouseClicked(int x, int y, int button) throws IOException {
+        if (picker.open) {
+            picker.click(x, y, button);
+            return;
+        }
         if (diagnostics.open) {
             diagnostics.click(x, y, button);
             return;
@@ -484,6 +509,11 @@ public final class LayoutScreen extends GuiScreen {
                 || mc.player.isSpectator() || mc.gameSettings.hideGUI) samples();
         else frame = preview().active().frame;
         entries = frame.entries();
+        if (picker.open) {
+            String tip = picker.draw(x, y, ticks);
+            if (tip != null) drawHoveringText(tip, x, y);
+            return;
+        }
         if (diagnostics.open) {
             boolean inWorld = mc.player != null && !mc.player.isCreative() && !mc.player.isSpectator()
                     && !mc.gameSettings.hideGUI && preview().active() != null;
@@ -496,7 +526,8 @@ public final class LayoutScreen extends GuiScreen {
             if (tip != null) drawHoveringText(tip, x, y);
             return;
         }
-        if (appearance.layout() && !entries.contains(selected) && !entries.isEmpty() && drag == null && focus < 0) {
+        if (appearance.layout() && !entries.contains(selected) && !preview().selections.contains(selected)
+                && !entries.isEmpty() && drag == null && focus < 0) {
             selected = entries.get(0);
         }
         if (focus < 0) sync();
@@ -527,6 +558,7 @@ public final class LayoutScreen extends GuiScreen {
             public void level() { cycleLevel(); }
         });
         for (int i = 0; i < 10; i++) buttonList.get(i).visible = appearance.layout();
+        buttonList.get(15).visible = appearance.layout();
         if (appearance.layout()) drawRect(left - 4, top - 1, left + 312, top + 135, 0xe0151515);
         Group g = position();
         caption(0, "Row > " + label(selected));
@@ -536,9 +568,9 @@ public final class LayoutScreen extends GuiScreen {
         caption(4, "Pin: " + g.anchor.name().toLowerCase(Locale.ROOT).replace('_', ' '));
         caption(5, global ? "Size: global" : "Size: row");
         caption(6, "Show all: " + (all ? "ON" : "OFF"));
-        caption(7, percent < 0 ? (all ? "Live + samples" : "Values: live") : "Bars at " + percent + "%");
+        caption(7, percent < 0 ? (all ? "Samples" : "Live") : "Test " + percent + "%");
         caption(8, "Diagnostics");
-        caption(9, reorder ? "Drag: reorder" : "Drag: group");
+        caption(9, reorder ? "Reorder" : "Drag group");
         caption(14, draft.canUndo() ? "Save *" : "Save");
         buttonList.get(14).enabled = validField() && appearance.valid();
         buttonList.get(10).enabled = draft.canUndo();
@@ -570,6 +602,11 @@ public final class LayoutScreen extends GuiScreen {
             if (!b.visible || !b.isMouseOver()) continue;
             if (!b.enabled) drawHoveringText(b.id == 10 ? "Edit the layout first."
                     : b.id == 11 ? "Undo an edit first." : "Fix the number or press Esc.", x, y);
+            else if (b.id == 15) drawHoveringText("Select pools, statuses, cooldowns and marks", x, y);
+            else if (b.id == 3) drawHoveringText("Move controls to the opposite edge", x, y);
+            else if (b.id == 5) drawHoveringText("Apply dimensions to this row or all rows", x, y);
+            else if (b.id == 6) drawHoveringText("Show inactive entries as temporary samples", x, y);
+            else if (b.id == 9) drawHoveringText("Switch between moving a group and sorting its rows", x, y);
             else if (b.id == 12) drawHoveringText("Reset, lock, validate or export", x, y);
             else if (b.id == 0 && b.displayString.endsWith("...")) drawHoveringText(selected, x, y);
         }

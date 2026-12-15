@@ -254,6 +254,9 @@ public final class Settings {
         }
         for (String id : names("entries")) {
             JsonObject f = merged("entries", id);
+            if (flag(f, "selected", false) && com.mahghuuuls.justsomebars.core.StatusKey.parse(id) != null) {
+                layout.selections.add(id);
+            }
             String group = text(f, "group", null);
             layout.groups.assign(id, group, integer(f, "order", null));
             if (f.has("owner")) layout.setOwner(id, Display.valueOf(f.get("owner").getAsString()));
@@ -262,7 +265,7 @@ public final class Settings {
             layout.presentation.select(id, choice(f, "mode", Entry.Mode.class, null),
                     choice(f, "content", Presentation.Content.class, Presentation.Content.CURRENT),
                     choice(f, "format", Presentation.Format.class, Presentation.Format.AUTOMATIC),
-                    !f.has("icon") || f.get("icon").getAsBoolean());
+                    flag(f, "icon", true), flag(f, "textAbove", false));
             dimensions(layout.presentation, f, id);
             layout.styles.select(Kind.FILL, id, text(f, "fill", null));
             layout.styles.select(Kind.FRAME, id, text(f, "frame", null));
@@ -403,7 +406,7 @@ public final class Settings {
                 return string(v).matches("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?");
             case "order": number(v); return true;
             case "group": return v.getAsJsonPrimitive().isString() && !string(v).trim().isEmpty();
-            case "hideFull": case "icon": return v.getAsJsonPrimitive().isBoolean();
+            case "textAbove": case "selected": case "hideFull": case "icon": return v.getAsJsonPrimitive().isBoolean();
             case "mode": return Entry.Mode.valueOf(string(v)) != null;
             case "owner": return Display.valueOf(string(v)) != null;
             case "content": return Presentation.Content.valueOf(string(v)) != null;
