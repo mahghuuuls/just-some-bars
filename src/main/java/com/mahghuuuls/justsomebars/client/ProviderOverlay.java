@@ -75,6 +75,8 @@ public final class ProviderOverlay {
         registry = new ProviderRegistry(this::current, this::attribute,
                 (message, cause) -> LogManager.getLogger("justsomebars").warn(message, cause),
                 this::session, () -> System.nanoTime() / 1_000_000L, layout);
+        warnProvider("jawms", "1.5.0", "1.6.0");
+        warnProvider("jass", "1.3.0", "1.4.0");
         ModContainer mod = Loader.instance().getIndexedModList().get("jafs");
         jafs = mod == null ? null : mod.getVersion();
         if (jafs != null && !"1.2.0".equals(jafs) && !"1.2.1".equals(jafs)) {
@@ -83,6 +85,16 @@ public final class ProviderOverlay {
         registry.start();
         ((IReloadableResourceManager) mc.getResourceManager())
                 .registerReloadListener(manager -> MeterDrawing.reload(layout.styles, manager));
+    }
+
+    // Client initialization runs once. Version checks must never decide registration or ownership.
+    private static void warnProvider(String id, String baseline, String candidate) {
+        ModContainer mod = Loader.instance().getIndexedModList().get(id);
+        if (mod == null) return;
+        String version = mod.getVersion();
+        if (!baseline.equals(version) && !candidate.equals(version)) {
+            LogManager.getLogger("justsomebars").warn("Untested {} version {}. Keeping optional HUD registration available.", id, version);
+        }
     }
 
     // A GUI toggle never resets replay protection. A new player, world or connection always does.
