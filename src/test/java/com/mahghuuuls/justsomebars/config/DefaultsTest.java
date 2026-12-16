@@ -120,7 +120,7 @@ class DefaultsTest {
             assertEquals(scope == LayoutDraft.Scope.APPEARANCE ? "9" : "-", d.value(MANA, "order", "-"));
             assertEquals(scope == LayoutDraft.Scope.EVERYTHING ? "-" : "7", d.value("other:id", "order", "-"));
             assertEquals(scope == LayoutDraft.Scope.GROUP || scope == LayoutDraft.Scope.EVERYTHING
-                    ? 0 : 22, d.preview.groups.get("right").x);
+                    ? 1 : 22, d.preview.groups.get("right").x);
             d.undo();
             assertEquals("art:mine", d.value(MANA, "fill", "-"));
             assertEquals("art:mine", reload().value(MANA, "fill", "-"));

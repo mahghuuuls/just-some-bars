@@ -31,7 +31,7 @@ public final class LayoutDraft {
         HudGroups.Group start = continuing ? nudgeStart : old;
         if (start.x != x || start.y != y) {
             JsonObject fields = section(section(next, "groups"), group);
-            if (start.x != x) fields.addProperty("x", x);
+            writeHorizontal(fields, start, x);
             if (start.y != y) fields.addProperty("y", y);
         }
         if (!continuing) {
@@ -104,6 +104,11 @@ public final class LayoutDraft {
         return section(section(doc, "entries"), id);
     }
 
+    private static void writeHorizontal(JsonObject fields, HudGroups.Group start, int x) {
+        if (start.x != x) fields.addProperty("x", x);
+        else if (HudGroups.builtIn(start)) fields.addProperty("defaultX", true);
+    }
+
     public void move(String group, HudGroups.Anchor anchor, HudGroups.Growth growth, int x, int y) {
         HudGroups.Group old = preview.groups.get(group);
         if (old.anchor == anchor && old.growth == growth && old.x == x && old.y == y) return;
@@ -111,7 +116,7 @@ public final class LayoutDraft {
             JsonObject g = section(section(doc, "groups"), group);
             if (old.anchor != anchor) g.addProperty("anchor", anchor.name());
             if (old.growth != growth || old.anchor != anchor) g.addProperty("growth", growth.name());
-            if (old.x != x) g.addProperty("x", x);
+            writeHorizontal(g, old, x);
             if (old.y != y) g.addProperty("y", y);
         });
     }

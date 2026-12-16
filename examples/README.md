@@ -1,5 +1,7 @@
 # JAWMS development handoff
 
+See [layout and optional loader notes](layouts.md) for the held-item, action message and Potion Core features that require MixinBooter. Cleanroom includes it.
+
 To build JSB itself, place the Statusworks 1.6.0 development JAR in `dev-libs/statusworks-1.6.0-dev.jar` (SHA-256 `0f60dbd1930b3d0077d44e77311b9f741f2be5a520cd5eefd06ad4a96560b1ee`). This local compile and test dependency is excluded from JSB's packaged mod. It is optional for players and unnecessary when building a provider against JSB's API alone. See [Statusworks selection](layouts.md#statusworks-selection).
 
 Minecraft 1.12.2, Java 8, draft generation 1. This example covers registration, ownership and confirmed shortages. It makes no claim about an existing JAWMS build.

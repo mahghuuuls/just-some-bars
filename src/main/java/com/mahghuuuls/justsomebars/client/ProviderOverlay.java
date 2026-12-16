@@ -238,10 +238,16 @@ public final class ProviderOverlay {
         GuiIngameForge.right_height = stack.frame.rightHeight();
     }
 
+    int textOffset(int original, boolean message) {
+        if (stack == null || !current()) return original;
+        reserve(false);
+        return stack.frame.textOffset(original, message, screen.getScaledHeight());
+    }
+
     private void clearChat(RenderGameOverlayEvent.Chat chat) {
         // Preserve focused chat's native hit targets and any higher placement by another listener.
         if (mc.ingameGUI.getChatGUI().getChatOpen()) return;
-        int clearance = Math.max(GuiIngameForge.left_height, GuiIngameForge.right_height);
+        int clearance = Math.max(stack.frame.textClearance(), Math.max(GuiIngameForge.left_height, GuiIngameForge.right_height));
         chat.setPosY(Math.min(chat.getPosY(), chat.getResolution().getScaledHeight() - clearance));
     }
 

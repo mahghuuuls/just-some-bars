@@ -92,13 +92,14 @@ public final class DefensiveRow {
             int bottom = box.bottom;
             Minecraft mc = Minecraft.getMinecraft();
             int size = plan.iconSize;
-            int height = Math.max(size, plan.labelHeight);
+            int height = box.height;
             if (size > 0) {
                 GlStateManager.color(1, 1, 1, 1);
                 mc.getTextureManager().bindTexture(texture);
                 boolean atlas = this == armor;
-                Gui.drawScaledCustomSizeModalRect(x, bottom - height + (height - size) / 2,
-                        atlas ? 34 : 0, atlas ? 9 : 0, 9, 9, size, size, atlas ? 256 : 9, atlas ? 256 : 9);
+                MeterDrawing.centeredIcon(height, size, scale, () ->
+                        Gui.drawScaledCustomSizeModalRect(box.left, bottom - height,
+                                atlas ? 34 : 0, atlas ? 9 : 0, 9, 9, size, size, atlas ? 256 : 9, atlas ? 256 : 9));
                 x += size + 1;
             }
             HudDrawing.drawValue(mc.fontRenderer, plan.text, x, bottom - height, plan.labelWidth, height,

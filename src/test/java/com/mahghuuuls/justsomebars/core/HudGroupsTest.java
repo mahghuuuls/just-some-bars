@@ -10,6 +10,45 @@ import static org.junit.jupiter.api.Assertions.*;
 class HudGroupsTest {
     private final HudGroups layout = new HudGroups();
 
+    @Test void defaultStacksHaveSymmetricClearanceAtEvenAndOddWidths() {
+        for (int w : new int[]{320, 481, 960}) {
+            HudGroups.Frame frame = layout.new Frame();
+            for (int i = 0; i < 7; i++) {
+                frame.add("l" + i, LEFT, i, 91, 12, 1);
+                frame.add("r" + i, RIGHT, i, 91, 12, 1);
+            }
+            frame.place(w, 240, 39, 39);
+            for (int i = 0; i < 7; i++) {
+                HudGroups.Box l = frame.box("l" + i), r = frame.box("r" + i);
+                assertEquals(w / 2 - 1, l.edge(LEFT));
+                assertEquals(w / 2 + 1, r.edge(RIGHT));
+                assertEquals(210 - 13 * i, l.bottom);
+                assertEquals(l.bottom, r.bottom);
+                assertFalse(l.clipped(w, 240) || r.clipped(w, 240));
+            }
+        }
+    }
+
+    @Test void textClearsOnlyHotbarRowsAndReleasesSpaceWhenTheyDisappear() {
+        layout.group("corner", TOP_RIGHT, DOWN, 0, 5);
+        layout.assign("other", "corner", null);
+        for (int count : new int[]{0, 1, 2, 7, 7, 0}) {
+            HudGroups.Frame frame = layout.new Frame();
+            frame.add("other", RIGHT, 0, 91, 12, 1);
+            for (int i = 0; i < count; i++) frame.add("bar" + i, RIGHT, i, 91, 12, 1);
+            frame.place(480, 270, 89, 39);
+            assertEquals(0, frame.textClearance());
+            int item = frame.textOffset(59, false, 270);
+            assertEquals(count < 2 ? 0 : item + 11, frame.textClearance());
+            int action = frame.textOffset(68, true, 270);
+            assertEquals(count < 2 ? 0 : action + 15, frame.textClearance());
+            assertEquals(count < 2 ? 59 : 30 + count * 13 - 1 + 11, item);
+            assertEquals(item + 9, action);
+            assertEquals(165, frame.textOffset(165, true, 270));
+            assertTrue(frame.textOffset(68, true, 120) <= 115);
+        }
+    }
+
     @Test void everyAnchorRetainsOffsetsAcrossScaledSizes() {
         for (int scale : new int[]{1, 2, 3}) {
             int w = 960 / scale, h = 720 / scale;
@@ -92,7 +131,10 @@ class HudGroupsTest {
         assertEquals(375, frame.box("armor").left);
         assertEquals(20, frame.box("armor").bottom);
         assertEquals(20, frame.box("shield").bottom);
-        assertEquals(109, frame.box("toughness").left);
+        assertEquals(12, frame.box("armor").height);
+        assertEquals(12, frame.box("shield").height);
+        assertEquals(9, frame.box("toughness").height);
+        assertEquals(108, frame.box("toughness").left);
         assertEquals(49, frame.leftHeight());
     }
 }

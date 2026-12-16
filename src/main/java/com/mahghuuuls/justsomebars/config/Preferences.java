@@ -9,7 +9,7 @@ import java.util.Set;
 
 /** Only portable settings participate in reset and export. Unknown fields stay in their source. */
 final class Preferences {
-    private static final Set<String> GROUP = keys("anchor growth x y");
+    private static final Set<String> GROUP = keys("anchor growth x y defaultX");
     private static final Set<String> SIZE = keys("width height icon_size text_percent gap spacing");
     private static final Set<String> STYLE = keys("fill frame");
     private static final Set<String> EFFECTS = keys("stepped flash pulse fade trail marker tint stops trailStyle"

@@ -95,9 +95,16 @@ public final class HudGroups {
     private boolean dirty;
     private Frame previous;
 
+    private static final Group LEFT_DEFAULT = new Group(Anchor.HOTBAR_LEFT, Growth.UP, -1, 0);
+    private static final Group RIGHT_DEFAULT = new Group(Anchor.HOTBAR_RIGHT, Growth.UP, 1, 0);
+
     public HudGroups() {
-        group("left", Anchor.HOTBAR_LEFT, Growth.UP, 0, 0);
-        group("right", Anchor.HOTBAR_RIGHT, Growth.UP, 0, 0);
+        groups.put("left", LEFT_DEFAULT);
+        groups.put("right", RIGHT_DEFAULT);
+    }
+
+    public static boolean builtIn(Group group) {
+        return group == LEFT_DEFAULT || group == RIGHT_DEFAULT;
     }
 
     public Group get(String name) { return groups.get(name); }
@@ -153,7 +160,7 @@ public final class HudGroups {
         private Map<String, Box> boxes = java.util.Collections.emptyMap();
         private int screenWidth, screenHeight, baseLeft, baseRight;
         private final Map<Group, List<Item>> ratings = new HashMap<>();
-        private int leftHeight, rightHeight;
+        private int leftHeight, rightHeight, hotbarClearance, textClearance;
 
         public void rating(String id, int suggested, int width, int height, int gap) {
             if (width == 0) return;
@@ -179,6 +186,7 @@ public final class HudGroups {
                 boxes = previous.boxes;
                 leftHeight = previous.leftHeight;
                 rightHeight = previous.rightHeight;
+                hotbarClearance = previous.hotbarClearance;
                 return;
             }
             screenWidth = w;
@@ -194,6 +202,7 @@ public final class HudGroups {
             boxes = new LinkedHashMap<>();
             leftHeight = left;
             rightHeight = right;
+            hotbarClearance = 0;
             Map<Group, Integer> cursor = new HashMap<>();
             Map<Group, List<Item>> orderedRatings = new HashMap<>();
             ratings.forEach((group, members) -> {
@@ -231,11 +240,14 @@ public final class HudGroups {
                     if (group.anchor == Anchor.HOTBAR_LEFT) x = group.left(w, Math.max(91, size.width));
                     for (Item cell : cells) {
                         Size s = sizes.get(cell.id);
-                        boxes.put(cell.id, new Box(x, bottom, s.width, s.height));
+                        boxes.put(cell.id, new Box(x, bottom, s.width, size.height));
                         x += s.width;
                     }
                 } else boxes.put(item.id, new Box(x, bottom, size.width, size.height));
                 int clearance = h + 9 - bottom + size.height + size.gap;
+                if (group.anchor == Anchor.HOTBAR_LEFT || group.anchor == Anchor.HOTBAR_RIGHT) {
+                    hotbarClearance = Math.max(hotbarClearance, h - bottom + size.height);
+                }
                 if (group.anchor == Anchor.HOTBAR_LEFT) leftHeight = Math.max(leftHeight, clearance);
                 if (group.anchor == Anchor.HOTBAR_RIGHT) rightHeight = Math.max(rightHeight, clearance);
             }
@@ -247,5 +259,19 @@ public final class HudGroups {
         public Box box(String id) { return boxes.get(id); }
         public int leftHeight() { return leftHeight; }
         public int rightHeight() { return rightHeight; }
+
+        /** Each native draw reserves its text band for the subsequent chat pass. */
+        public int textOffset(int original, boolean message, int height) {
+            if (hotbarClearance == 0) return original;
+            // The item uses its top. The action message is drawn four pixels above its anchor.
+            int anchor = message ? 4 : 0;
+            int offset = Math.max(original, Math.min(hotbarClearance + (message ? 20 : 11),
+                    height - (message ? 5 : 14)));
+            // GuiNewChat translates down eight pixels. Leave three more above the text.
+            if (offset > original) textClearance = Math.max(textClearance, offset + anchor + 8 + 3);
+            return offset;
+        }
+
+        public int textClearance() { return textClearance; }
     }
 }

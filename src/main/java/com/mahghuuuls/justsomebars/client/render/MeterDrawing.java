@@ -108,9 +108,22 @@ public final class MeterDrawing {
         draw(entry, reading, spec, box, screen, opacity, highlight, effects, null);
     }
 
-    static int iconOffset(int height, int iconSize) {
-        // Match the meter's bottom inset when an oversized icon determines the row height.
-        return iconSize > height ? Math.floorDiv(height - iconSize, 2) : (height - iconSize + 1) / 2;
+    static int iconInsetPixels(int height, int iconSize, int scale) {
+        // A taller Statusworks icon defines the row bounds. Match its whole-GUI-unit bar inset.
+        if (iconSize > height) return Math.floorDiv(height - iconSize, 2) * scale;
+        return ((height - iconSize) * scale + 1) / 2;
+    }
+
+    /** Draw at the row top, translating just the icon by an integral number of screen pixels. */
+    static void centeredIcon(int height, int size, int scale, Runnable draw) {
+        int inset = iconInsetPixels(height, size, scale);
+        GlStateManager.pushMatrix();
+        try {
+            GlStateManager.translate(0, inset / (float) scale, 0);
+            draw.run();
+        } finally {
+            GlStateManager.popMatrix();
+        }
     }
 
     interface ItemIcon { void draw(int x, int y, int size); }
@@ -130,12 +143,13 @@ public final class MeterDrawing {
             if (plan.iconSize > 0) {
                 GlStateManager.color(1, 1, 1, opacity);
                 int iconX = left ? edge : edge - plan.iconSize;
-                int iconY = top + iconOffset(plan.height, plan.iconSize);
-                if (item != null) item.draw(iconX, iconY, plan.iconSize);
-                else {
-                    mc.getTextureManager().bindTexture(CACHE.get(entry).icon);
-                    drawIcon(entry, iconX, iconY, plan.iconSize);
-                }
+                centeredIcon(plan.height, plan.iconSize, scale, () -> {
+                    if (item != null) item.draw(iconX, top, plan.iconSize);
+                    else {
+                        mc.getTextureManager().bindTexture(CACHE.get(entry).icon);
+                        drawIcon(entry, iconX, top, plan.iconSize);
+                    }
+                });
             }
             if (plan.mode != Mode.VALUE) {
                 int background = background(entry);
@@ -165,8 +179,8 @@ public final class MeterDrawing {
             int left = edge - badge.labelWidth;
             if (badge.iconSize > 0) {
                 mc.getTextureManager().bindTexture(CACHE.get(BADGE).icon);
-                drawIcon(BADGE, left - badge.iconSize - 2, bottom - (health.height + badge.iconSize) / 2,
-                        badge.iconSize);
+                centeredIcon(health.height, badge.iconSize, scale, () ->
+                        drawIcon(BADGE, left - badge.iconSize - 2, bottom - health.height, badge.iconSize));
             }
             HudDrawing.drawValue(mc.fontRenderer, badge.text, left, y, badge.labelWidth, badge.labelHeight,
                     scale, badge.rawWidth, 1, badge.scale, textures.preferences().colors(BONUS.id).text);

@@ -16,14 +16,29 @@ class StatusDrawingTest {
         assertEquals(32, StatusDrawing.rowHeight(12, 22, 10, true));
     }
 
+    @Test void iconsShareTheNearestPhysicalPixelAtEveryScale() {
+        assertEquals(3, MeterDrawing.iconInsetPixels(12, 9, 2));
+        assertEquals(2, MeterDrawing.iconInsetPixels(12, 9, 1));
+        for (int scale = 1; scale <= 4; scale++) {
+            for (int height = 9; height <= 20; height++) {
+                for (int size = 1; size <= height; size++) {
+                    int above = MeterDrawing.iconInsetPixels(height, size, scale);
+                    int below = (height - size) * scale - above;
+                    assertEquals((height - size) * scale % 2, above - below);
+                }
+            }
+        }
+    }
+
     @Test void oversizedIconStaysInsideTheRowWithZeroGap() {
-        assertEquals(2, MeterDrawing.iconOffset(12, 9));
         for (int icon : new int[]{13, 14, 21, 22}) {
             int height = StatusDrawing.rowHeight(12, icon, 0, false);
             int barTop = height - (height - 12) / 2 - 12;
-            int iconTop = barTop + MeterDrawing.iconOffset(12, icon);
-            assertEquals(0, iconTop);
-            assertEquals(height, iconTop + icon);
+            for (int scale = 1; scale <= 4; scale++) {
+                int iconTop = barTop * scale + MeterDrawing.iconInsetPixels(12, icon, scale);
+                assertEquals(0, iconTop);
+                assertEquals(height * scale, iconTop + icon * scale);
+            }
         }
     }
 

@@ -57,7 +57,7 @@ class HudFilesTest {
         HudGroups.Frame frame = layout.groups.new Frame();
         frame.add(MANA, RIGHT, 1, 80, 15, 1);
         frame.place(320, 240, 39, 39);
-        assertEquals(160, frame.box(MANA).left);
+        assertEquals(161, frame.box(MANA).left);
         assertTrue(errors.isEmpty(), errors.toString());
     }
 
@@ -211,7 +211,7 @@ class HudFilesTest {
         HudGroups.Frame frame = layout.groups.new Frame();
         frame.add(MANA, RIGHT, 0, 80, 12, 1);
         frame.place(320, 240, 39, 39);
-        assertEquals(80, frame.box(MANA).left);
+        assertEquals(79, frame.box(MANA).left);
         byte[] legacy = write("player.json", valid.replace("left", "typo").replace("entries", "rows").replace("1", "0"));
         files().load();
         assertFalse(Files.exists(dir.resolve("player.json.v0.bak")));

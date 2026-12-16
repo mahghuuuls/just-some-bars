@@ -246,11 +246,16 @@ public final class Settings {
         }
         for (String name : groups) {
             JsonObject f = merged("groups", name);
+            HudGroups.Group builtin = layout.groups.get(name);
+            if (builtin != null && !f.has("anchor") && !f.has("growth") && !f.has("x") && !f.has("y")) continue;
+            // Legacy transforms omit x for zero. New vertical edits retain the built-in gap
+            // only as a fallback, so a later pack x still takes precedence.
+            int fallbackX = builtin != null && flag(f, "defaultX", false) ? builtin.x : 0;
             HudGroups.Anchor anchor = choice(f, "anchor", HudGroups.Anchor.class, name.equals("right")
                     ? HudGroups.Anchor.HOTBAR_RIGHT : HudGroups.Anchor.HOTBAR_LEFT);
             HudGroups.Growth growth = choice(f, "growth", HudGroups.Growth.class,
                     anchor.name().startsWith("TOP_") ? HudGroups.Growth.DOWN : HudGroups.Growth.UP);
-            layout.groups.group(name, anchor, growth, integer(f, "x", 0), integer(f, "y", 0));
+            layout.groups.group(name, anchor, growth, integer(f, "x", fallbackX), integer(f, "y", 0));
         }
         for (String id : names("entries")) {
             JsonObject f = merged("entries", id);
@@ -378,6 +383,7 @@ public final class Settings {
                 case "anchor": return HudGroups.Anchor.valueOf(string(v)) != null;
                 case "growth": return HudGroups.Growth.valueOf(string(v)) != null;
                 case "x": case "y": return Math.abs((long) number(v)) <= 32767;
+                case "defaultX": return v.getAsJsonPrimitive().isBoolean();
                 default: return true;
             }
         }

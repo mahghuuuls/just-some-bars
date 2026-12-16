@@ -113,6 +113,34 @@ class MeterPlanTest {
                 .text.split("/")[0]);
     }
 
+    @Test void compactRatingsKeepBothStacksAlignedWithoutEnlargingIcons() {
+        for (int height : new int[]{12, 16}) {
+            settings.global(HEIGHT, height);
+            Presentation.Spec spec = settings.get(mana.id);
+            RatingSlot slot = new RatingSlot();
+            MeterPlan visible = plan(Reading.number(8), 2);
+            assertEquals(9, visible.iconSize);
+            for (boolean fixed : new boolean[]{false, true}) {
+                slot.measure(fixed, fixed ? null : visible, spec, 12, 2, 9);
+                HudGroups.Frame frame = new HudGroups().new Frame();
+                frame.rating("armor", 0, slot.width(), slot.step() - spec.gap, spec.gap);
+                frame.add("mana", Entry.Side.RIGHT, 0, 91, height, spec.gap);
+                frame.add("left", Entry.Side.LEFT, 1, 91, height, spec.gap);
+                frame.add("right", Entry.Side.RIGHT, 1, 91, height, spec.gap);
+                frame.place(480, 270, 52, 52);
+                assertEquals(height, frame.box("armor").height);
+                assertEquals(frame.box("right").bottom, frame.box("left").bottom);
+                assertEquals(frame.rightHeight(), frame.leftHeight());
+            }
+            slot.measure(false, null, spec, 12, 2, 9);
+            assertEquals(0, slot.step());
+        }
+        settings.override(mana.id, ICON, 20);
+        RatingSlot large = new RatingSlot();
+        large.measure(false, plan(Reading.number(8), 2), settings.get(mana.id), 12, 2, 9);
+        assertEquals(21, large.step());
+    }
+
     @Test void enlargedRatingRetainsRowAboveWhenTemporarilyHidden() {
         settings.override(mana.id, TEXT_PERCENT, 200);
         Presentation.Spec spec = settings.get(mana.id);

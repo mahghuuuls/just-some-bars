@@ -176,13 +176,14 @@ public final class StatusDrawing {
                 if (indicator || !line.labels.isEmpty()) HudDrawing.withState(() -> {
                     if (indicator && icon > 0) {
                         int x = left ? outer : outer - icon;
-                        int y = top + (line.height - icon + 1) / 2;
-                        if (itemIcon != null) itemIcon.draw(x, y, icon);
-                        else {
-                            GlStateManager.color(1, 1, 1, 1);
-                            mc.getTextureManager().bindTexture(new ResourceLocation(def.entry.icon));
-                            net.minecraft.client.gui.Gui.drawModalRectWithCustomSizedTexture(x, y, 0, 0, icon, icon, icon, icon);
-                        }
+                        MeterDrawing.centeredIcon(line.height, icon, screen.getScaleFactor(), () -> {
+                            if (itemIcon != null) itemIcon.draw(x, top, icon);
+                            else {
+                                GlStateManager.color(1, 1, 1, 1);
+                                mc.getTextureManager().bindTexture(new ResourceLocation(def.entry.icon));
+                                net.minecraft.client.gui.Gui.drawModalRectWithCustomSizedTexture(x, top, 0, 0, icon, icon, icon, icon);
+                            }
+                        });
                     }
                     int y = top + (side || indicator ? (line.height - line.labels.size() * 10) / 2 : 0);
                     for (String part : line.labels) {

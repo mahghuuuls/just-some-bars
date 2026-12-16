@@ -18,7 +18,8 @@ public final class RatingSlot {
         reserved = fixed ? Math.max(reserved, Math.max(visible, minimum + spacing)) : 0;
         width = fixed ? reserved : visible;
         int text = MeterPlan.extent(fontHeight - 2, spec.textScale(guiScale), guiScale);
-        step = width == 0 ? 0 : Math.max(icon, text) + spec.gap;
+        // Keep the bar grid even when only small icons or a fixed reservation occupy this row.
+        step = width == 0 ? 0 : Math.max(spec.height, Math.max(icon, text)) + spec.gap;
     }
 
     public int width() { return width; }

@@ -1,5 +1,11 @@
 # Just Some Bars layout files
 
+If bars lag or flashes arrive late with Gnetum 1.4.3, see the [optional Gnetum workaround](gnetum.md).
+
+Cleanroom includes MixinBooter. On standard Forge, Just Some Bars can run without it. Without MixinBooter, held-item names and action messages stay at their native heights and may overlap taller stacks. Selective takeover of Potion Core's Magic Shielding overlay is also unavailable.
+
+The editor may save `defaultX: true` when you move a default group vertically. This keeps the center gap while allowing a pack to set the horizontal position later. An explicit `x` takes precedence. Older group transforms without either field keep their zero horizontal offset.
+
 Open `/jsb` to preview your HUD. Click a bar or use the row selector. In Layout, consecutive arrow movements on one group form a single Undo step, even if you change direction. Clicking or using another command ends that step.
 
 In Display, Style, Colors, Effects and Trail, an asterisk marks a personal choice. Right-click a setting to clear it. The row selector on these tabs includes hidden entries. In Style, change Scope to edit default textures. Existing row overrides stay in place. Use Space to see the whole HUD.

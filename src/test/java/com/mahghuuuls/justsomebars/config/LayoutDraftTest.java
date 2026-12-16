@@ -44,7 +44,7 @@ class LayoutDraftTest {
     @Test void untouchedFieldsStillFollowThePackAfterANudge() throws IOException {
         HudFiles files = load();
         LayoutDraft d = new LayoutDraft(files);
-        d.move("right", Anchor.HOTBAR_RIGHT, Growth.UP, 0, 0);
+        d.move("right", Anchor.HOTBAR_RIGHT, Growth.UP, 1, 0);
         d.editSize("sample:mana", Dimension.WIDTH, 80, false);
         d.editSize(null, Dimension.GAP, 1, false);
         d.size("sample:mana", Dimension.WIDTH, null);
@@ -52,19 +52,54 @@ class LayoutDraftTest {
         d.editSize("sample:mana", Dimension.WIDTH, 80, true);
         assertTrue(d.canUndo());
         d.undo();
-        d.move("right", Anchor.HOTBAR_RIGHT, Growth.UP, 1, 0);
+        d.move("right", Anchor.HOTBAR_RIGHT, Growth.UP, 2, 0);
         d.apply(live);
-        assertEquals("{\"x\":1}", files.draft().getAsJsonObject("groups").get("right").toString());
+        assertEquals("{\"x\":2}", files.draft().getAsJsonObject("groups").get("right").toString());
         Files.write(dir.resolve("pack.json"), ("{\"schema\":1,\"global\":{\"width\":90,\"gap\":3},"
                 + "\"groups\":{\"right\":{\"anchor\":\"TOP_LEFT\",\"y\":12}}}")
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         load();
         assertEquals(90, live.presentation.get("sample:mana").width);
         assertEquals(3, live.presentation.get("sample:mana").gap);
-        assertEquals(1, live.groups.get("right").x);
+        assertEquals(2, live.groups.get("right").x);
         assertEquals(12, live.groups.get("right").y);
         assertEquals(Anchor.TOP_LEFT, live.groups.get("right").anchor);
         assertEquals(Growth.DOWN, live.groups.get("right").growth);
+    }
+
+    @Test void verticalEditsKeepNewGapAndLegacyOffsets() throws IOException {
+        LayoutDraft d = new LayoutDraft(load());
+        d.nudge("left", 0, -1);
+        d.nudge("left", 0, -1);
+        d.move("right", Anchor.HOTBAR_RIGHT, Growth.UP, 1, 4);
+        d.apply(live);
+        load();
+        assertEquals(-1, live.groups.get("left").x);
+        assertEquals(-2, live.groups.get("left").y);
+        assertEquals(1, live.groups.get("right").x);
+        Files.write(dir.resolve("player.json"), ("{\"schema\":1,\"groups\":{"
+                + "\"left\":{\"y\":-2},\"right\":{\"x\":0}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        load();
+        assertEquals(0, live.groups.get("left").x);
+        assertEquals(0, live.groups.get("right").x);
+    }
+
+    @Test void verticalOnlyEditsStillInheritLaterPackOffsets() throws IOException {
+        HudFiles files = load();
+        LayoutDraft draft = new LayoutDraft(files);
+        draft.nudge("left", 0, -2);
+        draft.move("right", Anchor.HOTBAR_RIGHT, Growth.UP, 1, 4);
+        draft.apply(live);
+        for (String name : Arrays.asList("left", "right")) {
+            assertFalse(files.draft().getAsJsonObject("groups").getAsJsonObject(name).has("x"));
+        }
+        Files.write(dir.resolve("pack.json"), ("{\"schema\":1,\"groups\":{"
+                + "\"left\":{\"x\":-20},\"right\":{\"x\":18}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        load();
+        assertEquals(-20, live.groups.get("left").x);
+        assertEquals(18, live.groups.get("right").x);
+        assertEquals(-2, live.groups.get("left").y);
+        assertEquals(4, live.groups.get("right").y);
     }
 
     @Test void arrowBurstKeepsThePreviousDragAndOneRedo() {
