@@ -75,6 +75,7 @@ public final class Settings {
         snapshot.add("defaults", HudFiles.copy(pack));
         JsonObject known = new JsonObject();
         for (String id : existing) known.addProperty(id, true);
+        known.addProperty(SurvivalLayout.MOUNT, true);
         snapshot.add("known", known);
         draft.add("lock", snapshot);
     }

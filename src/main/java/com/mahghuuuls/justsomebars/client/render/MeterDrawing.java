@@ -32,6 +32,9 @@ public final class MeterDrawing {
             EnumSet.of(Mode.INSIDE), Mode.INSIDE, Side.LEFT, 0, 0xffc72a, 0);
     private static final Entry BADGE = new Entry(BONUS.id, BONUS.label, ICONS,
             EnumSet.of(Mode.VALUE), Mode.VALUE, Side.LEFT, 0, BONUS.rgb, 0);
+    public static final Entry MOUNT = new Entry(com.mahghuuuls.justsomebars.core.SurvivalLayout.MOUNT,
+            "Mount Health", "justsomebars:textures/gui/hud/icons/mount_health.png",
+            EnumSet.allOf(Mode.class), Mode.INSIDE, Side.RIGHT, 0, 0xe45b46, 10);
     public static final Entry FOOD = new Entry("justsomebars:hunger", "Hunger", ICONS,
             EnumSet.allOf(Mode.class), Mode.BAR, Side.RIGHT, 0, 0xee9735, 10);
     public static final Entry AIR = new Entry("justsomebars:air", "Air", ICONS,
@@ -85,7 +88,7 @@ public final class MeterDrawing {
     }
 
     public static int background(Entry entry) {
-        return entry == HEALTH ? 0xff401e23 : entry == FOOD ? 0xff402616
+        return entry == HEALTH || entry == MOUNT ? 0xff401e23 : entry == FOOD ? 0xff402616
                 : entry == AIR ? 0xff133249 : 0xff192135;
     }
 

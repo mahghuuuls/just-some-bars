@@ -59,6 +59,18 @@ public final class HudTrace {
         rows.put(id, new Row(id, source, reading, owner, rule, reason));
     }
 
+    public void includeVanilla() {
+        for (String name : new String[]{"health", "absorption", "hunger", "mount_health", "air", "armor", "toughness"}) {
+            String id = "justsomebars:" + name;
+            if (!rows.containsKey(id)) record(id, "minecraft", Reading.ABSENT, null, Rule.UNKNOWN, Reason.NO_FRAME);
+        }
+    }
+
+    public boolean hasSamples() {
+        for (Row row : rows.values()) if (row.reason == Reason.SAMPLE) return true;
+        return false;
+    }
+
     public void missing(String id) {
         if (!rows.containsKey(id)) record(id, id.split(":", 2)[0], Reading.ABSENT, null, Rule.UNKNOWN, Reason.NOT_REGISTERED);
     }
@@ -84,7 +96,10 @@ public final class HudTrace {
     public void drawn(String id) { draws.add(id); }
 
     public void finish(HudGroups.Frame frame) {
-        for (String id : draws) result(id, Reason.DRAWN);
+        for (String id : draws) {
+            Row row = rows.get(id);
+            if (row != null && row.reason != Reason.SAMPLE) row.reason = Reason.DRAWN;
+        }
         for (Row row : rows.values()) row.reserved = frame != null && frame.box(row.id) != null;
     }
 }

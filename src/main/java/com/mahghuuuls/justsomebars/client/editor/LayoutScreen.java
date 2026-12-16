@@ -68,6 +68,8 @@ public final class LayoutScreen extends GuiScreen {
         diagnostics = new DiagnosticsPanel(draft, files.problems(), clipboard, inventory);
         if (direct) diagnostics.show(selected);
         sides.put(MeterDrawing.FOOD.id, MeterDrawing.FOOD.side);
+        sides.put(SurvivalLayout.MOUNT, MeterDrawing.MOUNT.side);
+        labels.put(SurvivalLayout.MOUNT, MeterDrawing.MOUNT.label);
         sides.put(MeterDrawing.AIR.id, MeterDrawing.AIR.side);
         defaults = new DefaultsPanel(draft, registered, id -> {
             if (sides.containsKey(id) || id.startsWith("justsomebars:")) return groupOf(id);
@@ -94,6 +96,19 @@ public final class LayoutScreen extends GuiScreen {
 
     private void cycleLevel() {
         percent = percent < 0 ? 0 : percent == 100 ? (mc.player == null ? 0 : -1) : percent + 25;
+    }
+
+    public boolean previewMount() { return selected.equals(SurvivalLayout.MOUNT); }
+    public boolean previewHunger() { return selected.equals(SurvivalLayout.HUNGER); }
+
+    public Reading mountSample() { return mountReading(30, 60).withDamageTrail(); }
+
+    public Reading mountReading(double current, double maximum) {
+        return Reading.resource(percent < 0 ? current : maximum * percent / 100.0, maximum);
+    }
+
+    private void nextLayoutRow() {
+        selected = preview().nextRow(entries, selected, appearance.foodClaimed);
     }
 
     public int value(int real, int max) {
@@ -201,7 +216,7 @@ public final class LayoutScreen extends GuiScreen {
         error = "";
         switch (button.id) {
             case 0:
-                if (!entries.isEmpty()) selected = entries.get((entries.indexOf(selected) + 1) % entries.size());
+                nextLayoutRow();
                 break;
             case 1:
                 List<String> groups = new ArrayList<>(preview().groups.names());
@@ -471,8 +486,8 @@ public final class LayoutScreen extends GuiScreen {
         ScaledResolution resolution = new ScaledResolution(mc);
         SurvivalLayout.Stack stack = preview().begin(39, null, false, value(12, 20), air(300));
         frame = stack.frame;
-        Entry[] examples = {MeterDrawing.HEALTH, MeterDrawing.FOOD, MeterDrawing.AIR};
-        Reading[] values = {Reading.resource(value(16, 20), 20), Reading.resource(stack.food, 20),
+        Entry[] examples = {MeterDrawing.HEALTH, previewMount() ? MeterDrawing.MOUNT : MeterDrawing.FOOD, MeterDrawing.AIR};
+        Reading[] values = {Reading.resource(value(16, 20), 20), previewMount() ? mountSample() : Reading.resource(stack.food, 20),
                 Reading.resource(stack.breath, 300)};
         for (int i = 0; i < examples.length; i++) {
             Entry entry = examples[i];
@@ -505,8 +520,9 @@ public final class LayoutScreen extends GuiScreen {
     }
 
     @Override public void drawScreen(int x, int y, float ticks) {
-        if (preview().active() == null || mc.player == null || mc.player.isCreative()
-                || mc.player.isSpectator() || mc.gameSettings.hideGUI) samples();
+        boolean examples = preview().active() == null || mc.player == null || mc.player.isCreative()
+                || mc.player.isSpectator() || mc.gameSettings.hideGUI;
+        if (examples) samples();
         else frame = preview().active().frame;
         entries = frame.entries();
         if (picker.open) {
@@ -551,7 +567,9 @@ public final class LayoutScreen extends GuiScreen {
             warning = "";
             return;
         }
-        appearance.draw(selected, label(selected), all, percent, x, y, ticks, new AppearancePanel.Actions() {
+        boolean mountSample = examples ? previewMount() : preview().active().sample(SurvivalLayout.MOUNT);
+
+        appearance.draw(selected, label(selected), all, mountSample, percent, x, y, ticks, new AppearancePanel.Actions() {
             public void select(String id) { selected = id; }
             public void flip() { bottom = !bottom; initGui(); }
             public void show() { all = !all; }
@@ -561,14 +579,14 @@ public final class LayoutScreen extends GuiScreen {
         buttonList.get(15).visible = appearance.layout();
         if (appearance.layout()) drawRect(left - 4, top - 1, left + 312, top + 135, 0xe0151515);
         Group g = position();
-        caption(0, "Row > " + label(selected));
+        caption(0, previewMount() ? label(selected) + " >" : "Row > " + label(selected));
         caption(1, "Join: " + group());
         caption(3, bottom ? "Panel ^" : "Panel v");
         caption(2, "Grow " + g.growth.name().toLowerCase(Locale.ROOT));
         caption(4, "Pin: " + g.anchor.name().toLowerCase(Locale.ROOT).replace('_', ' '));
         caption(5, global ? "Size: global" : "Size: row");
         caption(6, "Show all: " + (all ? "ON" : "OFF"));
-        caption(7, percent < 0 ? (all ? "Samples" : "Live") : "Test " + percent + "%");
+        caption(7, percent < 0 ? (all || mountSample ? "Samples" : "Live") : "Test " + percent + "%");
         caption(8, "Diagnostics");
         caption(9, reorder ? "Reorder" : "Drag group");
         caption(14, draft.canUndo() ? "Save *" : "Save");
@@ -607,7 +625,8 @@ public final class LayoutScreen extends GuiScreen {
             else if (b.id == 5) drawHoveringText("Apply dimensions to this row or all rows", x, y);
             else if (b.id == 6) drawHoveringText("Show inactive entries as temporary samples", x, y);
             else if (b.id == 9) drawHoveringText("Switch between moving a group and sorting its rows", x, y);
-            else if (b.id == 12) drawHoveringText("Reset, lock, validate or export", x, y);
+            else if (b.id == 12) drawHoveringText("Choose what to reset, lock or export", x, y);
+            else if (b.id == 13) drawHoveringText("Discard all unsaved changes", x, y);
             else if (b.id == 0 && b.displayString.endsWith("...")) drawHoveringText(selected, x, y);
         }
     }

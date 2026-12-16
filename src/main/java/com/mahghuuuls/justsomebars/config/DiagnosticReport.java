@@ -60,7 +60,7 @@ public final class DiagnosticReport {
     public static void copy(HudTrace trace, LayoutDraft draft, Map<String, String> installed,
                             Iterable<String> warnings, boolean samples, Consumer<String> sink) {
         StringBuilder out = new StringBuilder("Just Some Bars / Minecraft 1.12.2 / editor");
-        out.append(version(installed.get("justsomebars"))).append(samples ? " samples" : " live").append('\n');
+        out.append(version(installed.get("justsomebars"))).append(samples || trace.hasSamples() ? " samples" : " live").append('\n');
         if (installed.containsKey("jafs")) out.append(provider("jafs", installed)).append('\n');
         int index = 0;
         for (HudTrace.Row row : trace.rows.values()) {
@@ -68,7 +68,7 @@ public final class DiagnosticReport {
             out.append(++index).append(' ').append(provider(row.source, installed));
             String name = id.substring(id.indexOf(':') + 1);
             if (Arrays.asList("health", "absorption", "armor", "toughness", "magic_shielding", "hunger",
-                    "air", "mana", "stamina", "shield").contains(name)) out.append(' ').append(name);
+                    "mount_health", "air", "mana", "stamina", "shield").contains(name)) out.append(' ').append(name);
             out.append(row.registered ? " registered" : " not registered");
             if (row.requested != null) out.append(" owner=").append(row.requested).append('/').append(ownerSource(draft, row));
             if (row.owner != null) out.append(" handoff=").append(row.owner);

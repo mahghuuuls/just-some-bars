@@ -18,6 +18,74 @@ class DefaultsTest {
     private final SurvivalLayout live = new SurvivalLayout();
     private static final String MANA = "sample:mana";
 
+    @Test void diagnosticCopyIdentifiesSyntheticMountAndNoFrame() {
+        com.mahghuuuls.justsomebars.core.HudTrace trace = new com.mahghuuuls.justsomebars.core.HudTrace();
+        String id = SurvivalLayout.MOUNT;
+        trace.includeVanilla();
+        trace.missing(id);
+        assertTrue(trace.rows.get(id).registered);
+        assertEquals("NO_FRAME", trace.rows.get(id).reason.name());
+        trace.record(id, "minecraft", com.mahghuuuls.justsomebars.api.v1.Reading.resource(30, 60),
+                com.mahghuuuls.justsomebars.api.v1.Registration.Display.BARS,
+                com.mahghuuuls.justsomebars.core.HudTrace.Rule.AVAILABLE,
+                com.mahghuuuls.justsomebars.core.HudTrace.Reason.SAMPLE);
+        trace.drawn(id);
+        trace.finish(null);
+        assertTrue(trace.hasSamples());
+        StringBuilder report = new StringBuilder();
+        DiagnosticReport.copy(trace, reload(), Collections.emptyMap(), Collections.emptyList(), false, report::append);
+        assertTrue(report.toString().contains(" samples"));
+        assertTrue(report.toString().contains("mount_health registered"));
+        assertTrue(report.toString().contains("result=SAMPLE"));
+    }
+
+    @Test void mountingNeverAliasesHungerDuringEditingAndPackExport() throws Exception {
+        LayoutDraft d = reload();
+        String mount = SurvivalLayout.MOUNT, food = SurvivalLayout.HUNGER;
+        d.set(food, "mode", "BAR");
+        d.set(mount, "mode", "INSIDE");
+        d.assign(mount, "left");
+        assertEquals("left", d.preview.groups.groupOf(mount, com.mahghuuuls.justsomebars.api.v1.Entry.Side.RIGHT));
+        d.undo();
+        assertEquals("right", d.preview.groups.groupOf(mount, com.mahghuuuls.justsomebars.api.v1.Entry.Side.RIGHT));
+        d.redo();
+        d.apply(live);
+        d = reload();
+        assertEquals("left", d.value(mount, "group", ""));
+        assertEquals("right", d.value(food, "group", "right"));
+        String exported = new String(Files.readAllBytes(root.resolve("exports").resolve(d.export())), UTF_8);
+        d.reset(LayoutDraft.Scope.ENTRY, mount, "left", id -> "left", false);
+        assertEquals("-", d.value(mount, "mode", "-"));
+        assertEquals("BAR", d.value(food, "mode", "-"));
+        write("player", "{'schema':1}");
+        write("pack", exported);
+        d = reload();
+        assertEquals("INSIDE", d.value(mount, "mode", ""));
+        assertEquals("BAR", d.value(food, "mode", ""));
+        assertEquals("left", d.value(mount, "group", ""));
+    }
+
+    @Test void lockedBeforeMountSupportPreservesHeartsUntilEnabled() throws Exception {
+        String id = SurvivalLayout.MOUNT;
+        LayoutDraft d = reload();
+        d.toggleLock(Collections.emptyList());
+        d.apply(live);
+        assertFalse(reload().preview.pending(id));
+        JsonObject player = new JsonParser().parse(new String(Files.readAllBytes(root.resolve("player.json")), UTF_8))
+                .getAsJsonObject();
+        player.getAsJsonObject("lock").getAsJsonObject("known").remove(id);
+        write("player", player.toString());
+        d = reload();
+        assertTrue(d.preview.pending(id));
+        d.enable(id);
+        d.set(id, "owner", "HIDDEN");
+        d.apply(live);
+        d = reload();
+        assertFalse(d.preview.pending(id));
+        assertEquals("HIDDEN", d.value(id, "owner", ""));
+        assertEquals("BARS", d.value(SurvivalLayout.HUNGER, "owner", "BARS"));
+    }
+
     @Test void statusSelectionsSurviveHistoryLockExportAndReloadWithoutInstances() throws Exception {
         String pool = "justsomebars:sw/pool/demo:twin";
         String mark = "justsomebars:sw/mark/demo:twin";

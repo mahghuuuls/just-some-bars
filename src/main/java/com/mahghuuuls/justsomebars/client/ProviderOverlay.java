@@ -11,6 +11,9 @@ import com.mahghuuuls.justsomebars.core.SurvivalLayout;
 import com.mahghuuuls.justsomebars.core.HudGroups.Box;
 import com.mahghuuuls.justsomebars.core.SurvivalMeter;
 import net.minecraft.block.material.Material;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import com.mahghuuuls.justsomebars.core.MountMeter;
 import com.mahghuuuls.justsomebars.client.render.MeterDrawing;
 import com.mahghuuuls.justsomebars.core.ProviderRegistry;
 import com.mahghuuuls.justsomebars.core.HudTrace;
@@ -47,7 +50,11 @@ public final class ProviderOverlay {
 
     void inventory(HudTrace trace) { registry.inventory(trace); }
 
-    java.util.Set<String> registered() { return registry.registered(); }
+    java.util.Set<String> registered() {
+        java.util.Set<String> ids = new java.util.LinkedHashSet<>(registry.registered());
+        ids.add(SurvivalLayout.MOUNT);
+        return ids;
+    }
     private EntityPlayerSP sessionPlayer;
     private WorldClient world;
     private NetHandlerPlayClient connection;
@@ -60,7 +67,18 @@ public final class ProviderOverlay {
     private boolean underwater;
     private SurvivalLayout clockLayout;
     private int clockRevision;
-    private MeterEffects.Clock hungerTrail, airTrail;
+    private MeterEffects.Clock hungerTrail, airTrail, mountTrail;
+    private final MountMeter mount = new MountMeter(failure -> LogManager.getLogger("justsomebars")
+            .error("Restoring native mount health after HUD failure", failure));
+    private Entity ride;
+    private Object rideScope;
+
+    private void trackRide(Entity currentRide) {
+        if (ride != currentRide) {
+            ride = currentRide;
+            rideScope = ride == null ? null : new Object();
+        }
+    }
     private ScaledResolution screen;
     private final SurvivalMeter food = meter("hunger");
     private final SurvivalMeter air = meter("air");
@@ -100,6 +118,7 @@ public final class ProviderOverlay {
     // A GUI toggle never resets replay protection. A new player, world or connection always does.
     Object session() {
         if (sessionPlayer != mc.player || world != mc.world || connection != mc.getConnection()) {
+            trackRide(null);
             sessionPlayer = mc.player;
             world = mc.world;
             connection = mc.getConnection();
@@ -126,6 +145,7 @@ public final class ProviderOverlay {
             statusDrawing.reset(null);
         }
         if (mc.player != null && event.phase == TickEvent.Phase.END) {
+            trackRide(mc.player.getRidingEntity());
             java.util.List<String> pending = null;
             for (String id : registered()) {
                 if (ClientSetup.LAYOUT.pending(id) && checked.add(id)) {
@@ -154,6 +174,7 @@ public final class ProviderOverlay {
             layout.clearFrame();
             screen = event.getResolution();
             Object identity = session();
+            trackRide(current() ? player.getRidingEntity() : null);
             statusDrawing.reset(identity);
             statuses.refresh(identity, editor != null || !layout.selections.isEmpty());
             if (current() && !(mc.currentScreen instanceof net.minecraft.client.gui.inventory.GuiInventory)
@@ -180,6 +201,8 @@ public final class ProviderOverlay {
                 HudTrace trace = ClientSetup.trace();
                 if (trace != null) {
                     boolean claimed = jafs != null || registry.foodClaimed();
+                    trace.record(SurvivalLayout.MOUNT, "minecraft", Reading.ABSENT, Display.ORIGINAL,
+                            HudTrace.Rule.AVAILABLE, Reason.ABSENT);
                     trace.record(SurvivalLayout.HUNGER, "minecraft", meal == null ? Reading.ABSENT
                             : Reading.resource(stack.food, 20), stack.foodOwner, HudTrace.Rule.AVAILABLE,
                             claimed ? Reason.FOOD_CLAIM : state(stack.foodOwner, meal));
@@ -193,7 +216,15 @@ public final class ProviderOverlay {
             return;
         }
         if (stack == null || !current()) return;
-        if (event.getType() == FOOD) {
+        if (event.getType() == RenderGameOverlayEvent.ElementType.HEALTHMOUNT) {
+            if (!(ride instanceof EntityLivingBase) || player.getRidingEntity() != ride) return;
+            EntityLivingBase living = (EntityLivingBase) ride;
+            if (mount.prepare(layout, stack, event.isCanceled(),
+                    () -> editor == null ? Reading.resource(living.getHealth(), living.getMaxHealth())
+                            : editor.mountReading(living.getHealth(), living.getMaxHealth()),
+                    value -> player.getRidingEntity() == living ? width(MeterDrawing.MOUNT, value) : 0,
+                    ClientSetup.trace())) event.setCanceled(true);
+        } else if (event.getType() == FOOD) {
             stack.foodPass(event.isCanceled(), GuiIngameForge.right_height);
             if (event.isCanceled() && ClientSetup.trace() != null && stack.foodOwner == Display.BARS) {
                 ClientSetup.trace().result(SurvivalLayout.HUNGER, Reason.CANCELED);
@@ -227,6 +258,20 @@ public final class ProviderOverlay {
     }
 
     private void reserve(boolean airPass) {
+        if (editor != null && !stack.started()) {
+            if (editor.previewMount() && ride == null) {
+                Reading sample = editor.mountSample();
+                if (stack.previewMount(sample, () -> width(MeterDrawing.MOUNT, sample)) && ClientSetup.trace() != null) {
+                    ClientSetup.trace().record(SurvivalLayout.MOUNT, "minecraft", sample,
+                            Display.BARS, HudTrace.Rule.AVAILABLE, Reason.SAMPLE);
+                }
+            } else if (editor.previewHunger() && stack.mount() != null) {
+                stack.previewFood();
+                if (stack.sample(SurvivalLayout.HUNGER) && ClientSetup.trace() != null) {
+                    ClientSetup.trace().result(SurvivalLayout.HUNGER, Reason.SAMPLE);
+                }
+            }
+        }
         if (!stack.start(GuiIngameForge.left_height, GuiIngameForge.right_height,
                 () -> food.read(() -> width(MeterDrawing.FOOD, Reading.resource(stack.food, 20))))) return;
         if (editor == null) registry.place(stack, row -> width(row.entry, row.reading));
@@ -268,6 +313,7 @@ public final class ProviderOverlay {
             clockRevision = layout.revision();
             hungerTrail = layout.effects.new Clock(SurvivalLayout.HUNGER);
             airTrail = layout.effects.new Clock(SurvivalLayout.AIR);
+            mountTrail = layout.effects.new Clock(SurvivalLayout.MOUNT);
         }
         Box foodBox = stack.frame.box(SurvivalLayout.HUNGER);
         long now = System.nanoTime() / 1_000_000L;
@@ -280,6 +326,19 @@ public final class ProviderOverlay {
         MeterEffects.Frame airVisual = airTrail.sample(scope, breath, stack.airOwner == Display.BARS
                 && layout.presentation.get(SurvivalLayout.AIR).mode != Entry.Mode.VALUE, false, now);
         HudTrace trace = ClientSetup.trace();
+        boolean sampledMount = stack.sample(SurvivalLayout.MOUNT);
+        Box mountBox = stack.frame.box(SurvivalLayout.MOUNT);
+        if (mountBox == null || (!sampledMount && player.getRidingEntity() != ride)) {
+            mountTrail.clear();
+        } else {
+            mount.draw(() -> {
+                Reading value = stack.mount();
+                com.mahghuuuls.justsomebars.core.Presentation.Spec spec = layout.presentation.get(SurvivalLayout.MOUNT);
+                MeterEffects.Frame effects = mountTrail.sample(sampledMount ? editor : rideScope,
+                        value, spec.mode != Entry.Mode.VALUE, true, now);
+                MeterDrawing.draw(MeterDrawing.MOUNT, value, spec, mountBox, screen, 1, 0, effects);
+            }, trace);
+        }
         if (foodBox != null) {
             food.draw(() -> {
                 MeterDrawing.draw(MeterDrawing.FOOD, hunger,

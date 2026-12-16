@@ -13,6 +13,7 @@ import java.util.Set;
 public final class SurvivalLayout {
     public enum Spacing { AUTOMATIC, FIXED, COMPACT }
     public static final String AIR = "justsomebars:air";
+    public static final String MOUNT = "justsomebars:mount_health";
     public static final String HUNGER = "justsomebars:hunger";
     public HealthFrame.Bonus bonus = HealthFrame.Bonus.BESIDE;
     public final MeterEffects effects = new MeterEffects();
@@ -49,12 +50,15 @@ public final class SurvivalLayout {
     public int revision() { return revision; }
     public void lock(Set<String> existing) { known = new java.util.HashSet<>(existing); }
     public boolean pending(String id) {
-        return known != null && !id.startsWith("justsomebars:") && !known.contains(id);
+        return known != null && (MOUNT.equals(id) || !id.startsWith("justsomebars:")) && !known.contains(id);
     }
 
     public void setOwner(String id, Display display) { owners.put(id, display); }
     public Display owner(String id, Display fallback) {
-        return pending(id) ? Display.HIDDEN : owners.getOrDefault(id, fallback);
+        Display chosen = owners.getOrDefault(id, fallback);
+        if (!pending(id)) return chosen;
+        // A pre-mount lock must not take away the rider's only health indicator.
+        return MOUNT.equals(id) && chosen != Display.HIDDEN ? Display.ORIGINAL : Display.HIDDEN;
     }
     public void hideFull(String id, boolean hide) { hideFull.put(id, hide); }
 
@@ -87,6 +91,16 @@ public final class SurvivalLayout {
         else overrides.put(id, choice);
     }
 
+    /** Cycle visible rows and eligible alternate previews without selecting an unavailable intermediate row. */
+    public String nextRow(java.util.List<String> visible, String selected, boolean foodClaimed) {
+        java.util.List<String> rows = new java.util.ArrayList<>(visible);
+        rows.remove(HUNGER);
+        rows.remove(MOUNT);
+        if (!foodClaimed && hunger == Display.BARS) rows.add(HUNGER);
+        if (owner(MOUNT, Display.BARS) == Display.BARS) rows.add(MOUNT);
+        return rows.isEmpty() ? selected : rows.get((rows.indexOf(selected) + 1) % rows.size());
+    }
+
     public void hunger(Display choice) { hunger = Objects.requireNonNull(choice); }
     public void air(Display choice) { air = Objects.requireNonNull(choice); }
 
@@ -115,6 +129,8 @@ public final class SurvivalLayout {
         private final int base;
         public final HudGroups.Frame frame = groups.new Frame();
         private boolean drawFood;
+        private Reading mount;
+        private int mountWidth;
         private int left;
         private int right;
         private boolean reuseFood;
@@ -133,7 +149,44 @@ public final class SurvivalLayout {
             return choice == Display.BARS && reading == null ? Display.ORIGINAL : choice;
         }
 
+        public Reading mount() { return mount; }
+
+        public boolean acceptMount(Reading value, int width) {
+            if (started || mount != null || drawFood || width <= 0 || value == null
+                    || value.state != Reading.State.AVAILABLE || value.range != Reading.Range.MAXIMUM) return false;
+            mount = value;
+            mountWidth = width;
+            return true;
+        }
+
+    public boolean started() { return started; }
+
+        private String sampleId;
+        public boolean sample(String id) { return id.equals(sampleId); }
+
+        public boolean previewMount(Reading sample, java.util.function.IntSupplier measure) {
+            if (started || mount != null || owner(MOUNT, Display.BARS) != Display.BARS) return false;
+            int width = measure.getAsInt();
+            if (width <= 0) return false;
+            boolean hadFood = drawFood;
+            drawFood = false;
+            if (!acceptMount(sample, width)) {
+                drawFood = hadFood;
+                return false;
+            }
+            sampleId = MOUNT;
+            return true;
+        }
+
+        public void previewFood() {
+            if (started || foodOwner != Display.BARS || mount == null) return;
+            mount = null;
+            drawFood = true;
+            sampleId = HUNGER;
+        }
+
         public void foodPass(boolean canceled, int height) {
+            if (mount != null || started) return;
             // JAFS cancels FOOD and reserves the vanilla ten pixels for air. Recheck at start.
             reuseFood = jafsPresent && canceled && height == base + 10;
             drawFood = !canceled && foodOwner == Display.BARS;
@@ -144,7 +197,8 @@ public final class SurvivalLayout {
             started = true;
             left = leftHeight;
             right = reuseFood && rightHeight == base + 10 ? base : rightHeight;
-            if (drawFood) addRight(HUNGER, Integer.MIN_VALUE, foodWidth.get());
+            if (mount != null) addRight(MOUNT, Integer.MIN_VALUE, mountWidth);
+            else if (drawFood) addRight(HUNGER, Integer.MIN_VALUE, foodWidth.get());
             return true;
         }
 

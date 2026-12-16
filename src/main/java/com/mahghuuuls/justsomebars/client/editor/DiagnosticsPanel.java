@@ -71,10 +71,8 @@ final class DiagnosticsPanel extends Gui {
         start();
         if (shown == null) return;
         inventory.accept(shown);
-        for (String name : new String[]{"health", "absorption", "hunger", "air", "armor", "toughness"}) {
-            String id = "justsomebars:" + name;
-            if (!shown.rows.containsKey(id)) shown.record(id, "minecraft", Reading.ABSENT, null, HudTrace.Rule.UNKNOWN, Reason.NO_FRAME);
-        }
+        shown.includeVanilla();
+        samples |= shown.hasSamples();
         for (String id : draft.configured()) shown.missing(id);
         shown.finish(inWorld && draft.preview.active() != null ? draft.preview.active().frame : null);
         ids.clear();

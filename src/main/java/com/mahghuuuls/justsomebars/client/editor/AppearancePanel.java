@@ -71,6 +71,7 @@ final class AppearancePanel extends Gui {
         describe(MeterDrawing.HEALTH, Reading.resource(18, 20));
         describe(MeterDrawing.BONUS, Reading.scaled(4, 0, 20));
         describe(MeterDrawing.FOOD, Reading.resource(15, 20));
+        describe(MeterDrawing.MOUNT, Reading.resource(30, 60).withDamageTrail());
         describe(MeterDrawing.AIR, Reading.resource(150, 300));
         for (String rating : new String[]{ARMOR, TOUGH, SHIELD}) readings.put(rating, Reading.number(0));
     }
@@ -465,7 +466,7 @@ final class AppearancePanel extends Gui {
         sample = new FeedbackSample(draft.preview, entry, source, effect, System.nanoTime() / 1_000_000L);
     }
 
-    void draw(String selected, String label, boolean all, int percent, int mx, int my, float ticks, Actions actions) {
+    void draw(String selected, String label, boolean all, boolean mountSample, int percent, int mx, int my, float ticks, Actions actions) {
         id = selected;
         controls.clear();
         for (int i = 0; i < TABS.length; i++) {
@@ -482,13 +483,13 @@ final class AppearancePanel extends Gui {
             rows.removeIf(key -> com.mahghuuuls.justsomebars.core.StatusKey.parse(key) != null
                     && !draft.preview.selections.contains(key));
             if (!shieldAvailable) rows.remove(SHIELD);
-            add(0, 0, 104, "Row > " + name(label), () -> {
+            add(0, 0, 104, "Row > " + (id.equals(MeterDrawing.MOUNT.id) ? label : name(label)), () -> {
                 actions.select(rows.get((rows.indexOf(id) + 1) % rows.size()));
                 sample = null;
                 index = 0;
             }, null);
             add(106, 0, 72, all ? "Show all: on" : "Show all: off", actions::show, null);
-            add(180, 0, 64, percent >= 0 ? "All " + percent + "%" : (all ? "Samples" : "Test all"), actions::level, null);
+            add(180, 0, 64, percent >= 0 ? "All " + percent + "%" : (all || mountSample ? "Samples" : "Test all"), actions::level, null);
             add(246, 0, 62, top == 23 ? "Panel v" : "Panel ^", actions::flip, null);
             switch (tab) {
                 case 1: display(); break;

@@ -4,6 +4,10 @@ If values or shortage flashes lag, first compare the same scene with Gnetum cach
 
 This workaround was tested on Windows with Minecraft 1.12.2 and Cleanroom 0.7.20-alpha. It can increase rendering work for other mods whose overlays Gnetum groups under `gnetum_unknown`. **Changing only that group caused health, armor and hunger to disappear in testing.** Excluding Just Some Bars and the test observer by name still left a delay.
 
+## Horse jump meter
+
+If the green XP strip stays visible while you charge a horse jump, compare the same ride without Gnetum. On Cleanroom 0.7.20-alpha we saw the blue jump meter without Gnetum. With Gnetum 1.4.3 and the settings below, the XP strip stayed visible even with Just Some Bars removed. Turning off caching for both `minecraft:jump_meter` and `minecraft:experience` also left the XP strip in place in our test.
+
 ## Apply the settings together
 
 1. Close Minecraft and back up the instance's `config/gnetum.json`. If you have no file yet, save your settings in Gnetum first.
