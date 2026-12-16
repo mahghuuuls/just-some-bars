@@ -1,12 +1,14 @@
-# JAWMS development handoff
+# Just Some Bars 1.0.0 Java API
 
 See [layout and optional loader notes](layouts.md) for the held-item, action message and Potion Core features that require MixinBooter. Cleanroom includes it.
 
 To build JSB itself, place the Statusworks 1.6.0 development JAR in `dev-libs/statusworks-1.6.0-dev.jar` (SHA-256 `0f60dbd1930b3d0077d44e77311b9f741f2be5a520cd5eefd06ad4a96560b1ee`). This local compile and test dependency is excluded from JSB's packaged mod. It is optional for players and unnecessary when building a provider against JSB's API alone. See [Statusworks selection](layouts.md#statusworks-selection).
 
-Minecraft 1.12.2, Java 8, draft generation 1. This example covers registration, ownership and confirmed shortages. It makes no claim about an existing JAWMS build.
+## Mana bridge example
 
-Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.java) with only `build/libs/justsomebars-1.0.0-api.jar` on the compile classpath. In a Forge project use `compileOnly files('libs/justsomebars-1.0.0-api.jar')`. Never ship that JAR or copy JSB classes into the addon. Install the full JSB mod on the client for paired testing. Use the dev JAR for an MCP development launch. The version number is provisional.
+Minecraft 1.12.2, Java 8, API generation 1. This example uses [Just Another Wizardry Mana System](https://www.curseforge.com/minecraft/mc-mods/just-another-wizardry-mana-system) as a model for registration, ownership and optional shortage feedback. Use your own mod ID, entry ID and draw hook in your integration.
+
+Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.java) with only `build/libs/justsomebars-1.0.0-api.jar` on the compile classpath. In a Forge project use `compileOnly files('libs/justsomebars-1.0.0-api.jar')`. Never ship that JAR or copy JSB classes into the addon. Install the full JSB mod on the client for paired testing. Use the dev JAR for an MCP development launch.
 
 1. Keep the bridge on the physical client. In post-init call `bridge.connect(Loader.isModLoaded("justsomebars"), this::readMana, icon)`. Use a standalone namespaced texture path or null. The sample checks the stable generation method before loading v1. An older mod with no probe keeps native control.
 2. Read the current synchronized player profile each time. Return null until ready, then a Mana with finite current and positive maximum. Zero is a real reading. Clear the provider's cached state on disconnect, world change and respawn. No server messages or gameplay changes belong in a reader.
@@ -14,7 +16,7 @@ Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.jav
 4. Keep the registration across ordinary reconnects. Call `bridge.close()` on permanent removal, outside overlay callbacks. Register and release on the client thread. Mid-pass changes take effect at the next pass. Do not reconnect on every draw.
 5. Use a stable namespaced ID outside the reserved justsomebars namespace. Include VALUE in supported modes as the safe fallback. The preferred mode must be supported. Segmented entries accept 2 through 38 segments. Default order increases away from the hotbar. Providers recommend appearance. JSB handles drawing.
 
-The development slice draws eligible survival and adventure readings. Pending, absent, failed, rejected and released readings leave control with the companion. The development example hides full mana, reserving its place. See [saved layout files](layouts.md) for player overrides, pack defaults and recovery. Keep shortage delivery independent of drawing. Never infer it from balance or chat. Before a compatibility claim, test a precise client and server pair, including no JSB, first sync, zero, hidden GUI, alternative display settings, respawn, reconnect and targeted server refusals.
+Just Some Bars draws eligible survival and adventure readings. Pending, absent, failed, rejected and released readings leave control with the companion. The example hides full mana, reserving its place. See [saved layout files](layouts.md) for player overrides, pack defaults and recovery. Keep shortage delivery independent of drawing. Never infer it from balance or chat. Before a compatibility claim, test a precise client and server pair, including no JSB, first sync, zero, hidden GUI, alternative display settings, respawn, reconnect and targeted server refusals.
 
 ## Confirmed shortages
 
