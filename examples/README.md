@@ -1,6 +1,6 @@
-# Just Some Bars 1.0.0 Java API
+# Just Some Bars 1.0.1 Java API
 
-See [layout and optional loader notes](layouts.md) for the held-item, action message and Potion Core features that require MixinBooter. Cleanroom includes it.
+See [layout and optional loader notes](layouts.md) for the XP level, held-item, action message and Potion Core features that require MixinBooter. Cleanroom includes it.
 
 To build JSB itself, place the Statusworks 1.6.0 development JAR in `dev-libs/statusworks-1.6.0-dev.jar` (SHA-256 `0f60dbd1930b3d0077d44e77311b9f741f2be5a520cd5eefd06ad4a96560b1ee`). This local compile and test dependency is excluded from JSB's packaged mod. It is optional for players and unnecessary when building a provider against JSB's API alone. See [Statusworks selection](layouts.md#statusworks-selection).
 
@@ -8,7 +8,7 @@ To build JSB itself, place the Statusworks 1.6.0 development JAR in `dev-libs/st
 
 Minecraft 1.12.2, Java 8, API generation 1. This example uses [Just Another Wizardry Mana System](https://www.curseforge.com/minecraft/mc-mods/just-another-wizardry-mana-system) as a model for registration, ownership and optional shortage feedback. Use your own mod ID, entry ID and draw hook in your integration.
 
-Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.java) with only `build/libs/justsomebars-1.0.0-api.jar` on the compile classpath. In a Forge project use `compileOnly files('libs/justsomebars-1.0.0-api.jar')`. Never ship that JAR or copy JSB classes into the addon. Install the full JSB mod on the client for paired testing. Use the dev JAR for an MCP development launch.
+Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.java) with only `build/libs/justsomebars-1.0.1-api.jar` on the compile classpath. In a Forge project use `compileOnly files('libs/justsomebars-1.0.1-api.jar')`. Never ship that JAR or copy JSB classes into the addon. Install the full JSB mod on the client for paired testing. Use the dev JAR for an MCP development launch.
 
 1. Keep the bridge on the physical client. In post-init call `bridge.connect(Loader.isModLoaded("justsomebars"), this::readMana, icon)`. Use a standalone namespaced texture path or null. The sample checks the stable generation method before loading v1. An older mod with no probe keeps native control.
 2. Read the current synchronized player profile each time. Return null until ready, then a Mana with finite current and positive maximum. Zero is a real reading. Clear the provider's cached state on disconnect, world change and respawn. No server messages or gameplay changes belong in a reader.
@@ -17,6 +17,19 @@ Build with `gradlew build`. Compile [ManaBridge](provider/example/ManaBridge.jav
 5. Use a stable namespaced ID outside the reserved justsomebars namespace. Include VALUE in supported modes as the safe fallback. The preferred mode must be supported. Segmented entries accept 2 through 38 segments. Default order increases away from the hotbar. Providers recommend appearance. JSB handles drawing.
 
 Just Some Bars draws eligible survival and adventure readings. Pending, absent, failed, rejected and released readings leave control with the companion. The example hides full mana, reserving its place. See [saved layout files](layouts.md) for player overrides, pack defaults and recovery. Keep shortage delivery independent of drawing. Never infer it from balance or chat. Before a compatibility claim, test a precise client and server pair, including no JSB, first sync, zero, hidden GUI, alternative display settings, respawn, reconnect and targeted server refusals.
+
+## Player attributes
+
+Inside your optional client bridge, register once at post-init or later. This example shows the effective movement speed attribute on a scale from 0 to 0.2. The bounds affect only the display. Replace `sample` with your mod ID.
+
+```java
+Entry speed = new Entry("sample:speed", "Speed", null,
+        java.util.EnumSet.of(Entry.Mode.VALUE, Entry.Mode.INSIDE),
+        Entry.Mode.INSIDE, Entry.Side.LEFT, 20, 0x52C7A5, 10);
+Registration handle = Hud.attribute(1, "sample", speed, "generic.movementSpeed", 0D, 0.2D);
+```
+
+Use `Entry`, `Hud` and `Registration` from `com.mahghuuuls.justsomebars.api.v1`. Check `handle.result()` and retain an accepted handle. Omit both bounds for a numeric reading. The attribute must be visible on the client. If it is absent, the row has no reading. Your mod handles any synchronization it needs.
 
 ## Confirmed shortages
 
@@ -53,6 +66,6 @@ Registration.Result frame = Hud.registerStyle(1, "sample", new Style(
     Style.Kind.FRAME, "sample:brass", "Brass", "sample:textures/gui/brass.png"));
 ```
 
-Use stable namespaced IDs and standalone PNGs under assets/sample. The first accepted ID per kind wins. Supply a horizontally repeatable 16×8 fill or a 9×9 frame with a transparent center and four-pixel corners. The renderer stretches only the center row and column of the frame edges. White accepts the full tint. Darker pixels shade it. Keep text and numbers out of the image.
+Use stable namespaced IDs and standalone PNGs under assets/sample. The first accepted ID per kind wins. Supply a horizontally repeatable 16x8 fill or a 9x9 frame with a transparent center and four-pixel corners. The renderer stretches only the center row and column of the frame edges. White accepts the full tint. Darker pixels shade it. Keep text and numbers out of the image.
 
 Registration accepts a description independently of PNG availability. Resource packs can replace either path. Missing or unreadable textures and wrong dimensions temporarily resolve to Classic. If Classic also fails, a plain tinted fill or no border keeps the value visible. Reload resources after correcting the image.

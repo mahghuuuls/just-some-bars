@@ -2,7 +2,7 @@
 
 If bars lag or flashes arrive late with Gnetum 1.4.3, see the [optional Gnetum workaround](gnetum.md).
 
-Cleanroom includes MixinBooter. On standard Forge, Just Some Bars can run without it. Without MixinBooter, held-item names and action messages stay at their native heights and may overlap taller stacks. Selective takeover of Potion Core's Magic Shielding overlay is also unavailable.
+Cleanroom includes MixinBooter. On standard Forge, Just Some Bars can run without it. Without MixinBooter, the XP level stays in its original position, where bars can cover it. Held-item names and action messages stay at their native heights and may overlap taller stacks. Selective takeover of Potion Core's Magic Shielding overlay is also unavailable.
 
 The editor may save `defaultX: true` when you move a default group vertically. This keeps the center gap while allowing a pack to set the horizontal position later. An explicit `x` takes precedence. Older group transforms without either field keep their zero horizontal offset.
 
@@ -11,6 +11,33 @@ Open `/jsb` to preview your HUD. Click a bar or use the row selector. In Layout,
 In Display, Style, Colors, Effects and Trail, an asterisk marks a personal choice. Right-click a setting to clear it. The row selector on these tabs includes hidden entries. In Style, change Scope to edit default textures. Existing row overrides stay in place. Use Space to see the whole HUD.
 
 Colors accepts hex values and swatches. Fixed maps the gradient across the whole track. Stretched fits it to the visible fill. Dynamic colors the entire fill according to its level. Select a stop to change its position or color. Choose Smooth for interpolation or Stepped for hard thresholds. In Effects, try a preview on the small sample. Normal, Reduced and Off apply globally and preserve individual choices. A preview never sends a gameplay request.
+
+## XP Level
+
+Open `/jsb` and choose **XP Level**. The preview uses level 100 even when you have no XP. It does not change your level. **Save** applies all tabs and closes the editor.
+
+- **Automatic** keeps the original number when it is clear. If HUD rows cover it, the number moves to the right of the XP bar, then to the left if needed. A temporarily hidden row still counts while its space is reserved.
+- **Left** and **Right** prefer that side even when the center is clear. If the number would cover a HUD row, the offhand slot or the attack indicator, it tries the opposite side. Your preference returns when space opens up. If neither side fits, Minecraft draws the original number, which may be obscured.
+- **Vanilla** keeps Minecraft's original size and position. The side settings stay in your draft.
+
+**Text size** accepts 75 to 150 percent of the global HUD label size. At GUI scale 1 the digits stay at least as large as Minecraft's original digits. **Offset** accepts -12 to +12 GUI pixels. Zero centers the number vertically on the strip. Positive values move it down. Both settings apply only beside the XP bar.
+
+Right-click a setting to inherit its default. **Reset all 3** restores the built-in XP settings. **Use pack XP** restores the pack's choices when available. Neither resets other rows or changes earned experience. Choose **Discard** to leave without saving.
+
+For a pack that prefers the left side and raises the level by two pixels, use these optional fields in `pack.json`. Existing layouts need no changes.
+
+```json
+{
+  "schema": 1,
+  "global": {
+    "xp_position": "LEFT",
+    "xp_text_percent": 100,
+    "xp_offset_y": -2
+  }
+}
+```
+
+The built-in values are `AUTOMATIC`, `100` and `0`. Valid positions are `AUTOMATIC`, `LEFT`, `RIGHT` and `VANILLA`. Use whole numbers for the size and offset.
 
 ## Local diagnostics
 
@@ -40,7 +67,7 @@ An example personal layout moves two registered bars to the top left. Substitute
 }
 ```
 
-- Use TOP_LEFT, TOP_CENTER, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, HOTBAR_LEFT or HOTBAR_RIGHT. Positive offsets move right and down in scaled GUI pixels. Offsets range from −32767 to 32767. The built-in group names are `left` and `right`. Independent groups can overlap. Choose distinct offsets for groups sharing an anchor.
+- Use TOP_LEFT, TOP_CENTER, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, HOTBAR_LEFT or HOTBAR_RIGHT. Positive offsets move right and down in scaled GUI pixels. Offsets range from -32767 to 32767. The built-in group names are `left` and `right`. Independent groups can overlap. Choose distinct offsets for groups sharing an anchor.
 - Growth is UP or DOWN. Lower order numbers go first. An explicit order takes precedence over a tied suggestion. Remaining ties use the entry ID. A compact group of ratings shares one row.
 - Global and entry dimensions are `width`, `height` (minimum 9), `icon_size` (minimum 1), `text_percent` (minimum 1) and `gap` (minimum 0). Maximum 32767. Entry settings override global values. The independent per-entry flag `icon` accepts true or false. Spacing accepts AUTOMATIC, COMPACT and FIXED.
 - Choose a `fill` or `frame` by namespaced ID. Set per-entry `color`, `background`, `border` and `text` in #RRGGBB or #AARRGGBB. The first pair in eight-digit colors controls opacity. Use `owner` BARS, ORIGINAL or HIDDEN where supported.
@@ -62,7 +89,7 @@ Lock pack updates to freeze the inherited layer. New providers wait under **New*
 
 Use **Statusworks** on Layout or type `/jsb statusworks`. Search by name, kind or ID. Choose Add, then Edit to style the row. Choose Remove to give it back to Statusworks. Back to editor keeps the draft. Save applies it. To enter an ID before the server is ready, select its kind and type the exact ID, then press Add ID. Unknown and restricted entries remain unavailable. No shield is selected by default.
 
-Icons sit beside the bar on the same edge as other HUD icons. **Display → Text above** defaults to Off. Turn it on for an individual entry to show its full caption above the bar. With it off, entries without artwork, mark targets and paused timers keep identifying text alongside the bar. An indicator with no numeric reading retains its text. Right-click the setting to inherit the pack choice.
+Icons sit beside the bar on the same edge as other HUD icons. **Display > Text above** defaults to Off. Turn it on for an individual entry to show its full caption above the bar. With it off, entries without artwork, mark targets and paused timers keep identifying text alongside the bar. An indicator with no numeric reading retains its text. Right-click the setting to inherit the pack choice.
 
 Each key starts with `justsomebars:sw/`, followed by the kind (pool, status, cooldown or mark), a slash and the complete definition ID. For example, a pack can supply the following defaults.
 

@@ -2,11 +2,13 @@
 
 A client-side HUD editor for Minecraft 1.12.2. Replace the survival display, group bars around the hotbar and draw resources supplied by other mods. Each player keeps a local layout. The server can omit Just Some Bars.
 
-[Player guide](MOD-PAGE.md) · [Layout files](examples/layouts.md) · [Java integration](examples/README.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+[Player guide](MOD-PAGE.md) | [Layout files](examples/layouts.md) | [Java integration](examples/README.md) | [Changelog](CHANGELOG.md) | [MIT license](LICENSE) | [Third-party notices](THIRD-PARTY-NOTICES.md)
 
 ## Using the mod
 
-Install `justsomebars-1.0.0.jar` on the client. Open `/jsb` in a world. Use `/jsb diagnostics` to check registration, visibility and spacing. Mount Health replaces the usual mount hearts with a single row. Choose Show Original for that row to keep the hearts. The player guide covers optional integrations and the features that use MixinBooter.
+Install `justsomebars-1.0.1.jar` on the client. Open `/jsb` in a world. Use `/jsb diagnostics` to check registration, visibility and spacing. Mount Health replaces the usual mount hearts with a single row. Choose Show Original for that row to keep the hearts. The player guide covers optional integrations and the features that use MixinBooter.
+
+With MixinBooter, the XP level moves beside the experience bar when the HUD covers it. Cleanroom includes MixinBooter. Open **XP Level** in `/jsb` to [choose a side, change text size or adjust the offset](examples/layouts.md#xp-level).
 
 ## Sharing a layout
 
