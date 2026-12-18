@@ -256,4 +256,48 @@ class DefaultsTest {
         assertEquals("art:water", d.value(MANA, "fill", ""));
         assertEquals("4", d.value(MANA, "order", ""));
     }
+
+    @Test void xpHistoryPackUpdateLockAndExport() throws Exception {
+        String pack = "{'schema':1,'global':{'xp_position':'LEFT','xp_offset_y':-4,'xp_text_percent':90}}";
+        write("pack", pack);
+        LayoutDraft d = reload();
+        assertEquals(-4, d.preview.xp.offset);
+        d.set(null, "xp_offset_y", "-7");
+        d.undo();
+        assertEquals(-4, d.preview.xp.offset);
+        d.redo();
+        d.apply(live);
+        write("pack", pack.replace("90", "120"));
+        d = reload();
+        assertEquals(120, live.xp.percent);
+        assertEquals(-7, live.xp.offset);
+        d.toggleLock(Collections.emptyList());
+        d.set(MANA, "order", "5");
+        d.apply(live);
+        write("pack", pack.replace("90", "150"));
+        d = reload();
+        assertEquals(120, live.xp.percent);
+        d.resetXp(false);
+        assertEquals(100, d.preview.xp.percent);
+        assertEquals("5", d.value(MANA, "order", ""));
+        d.resetXp(true);
+        assertEquals(150, d.preview.xp.percent);
+        assertEquals(-4, d.preview.xp.offset);
+        String json = new String(Files.readAllBytes(root.resolve("exports").resolve(d.export())), UTF_8);
+        JsonObject exported = new JsonParser().parse(json).getAsJsonObject().getAsJsonObject("global");
+        assertEquals(150, exported.get("xp_text_percent").getAsInt());
+        assertEquals("LEFT", exported.get("xp_position").getAsString());
+        assertEquals(-4, exported.get("xp_offset_y").getAsInt());
+    }
+
+    @Test void missingAndMalformedXpFieldsDoNotLoseOtherSettings() throws Exception {
+        reload();
+        assertEquals(100, live.xp.percent);
+        write("player", "{'schema':1,'global':{'xp_position':'LEFT','xp_offset_y':-13,'xp_text_percent':151}}");
+        reload();
+        assertEquals("LEFT", live.xp.position.name());
+        assertEquals(100, live.xp.percent);
+        assertEquals(0, live.xp.offset);
+        assertTrue(new String(Files.readAllBytes(root.resolve("player.json")), UTF_8).contains("-13"));
+    }
 }

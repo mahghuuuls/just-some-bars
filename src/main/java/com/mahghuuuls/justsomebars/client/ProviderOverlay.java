@@ -21,6 +21,8 @@ import com.mahghuuuls.justsomebars.core.HudTrace.Reason;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.EntityPlayerSP;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.gui.FontRenderer;
+import com.mahghuuuls.justsomebars.core.XpLevel;
 import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.network.NetHandlerPlayClient;
 import net.minecraft.client.resources.IReloadableResourceManager;
@@ -167,6 +169,7 @@ public final class ProviderOverlay {
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public void before(RenderGameOverlayEvent.Pre event) {
         if (event.getType() == ALL) {
+            XpDrawing.clear();
             player = event.isCanceled() ? null : mc.player;
             stack = null;
             editor = ClientSetup.editor();
@@ -253,6 +256,7 @@ public final class ProviderOverlay {
     private int width(Entry entry, Reading reading) {
         MeterPlan plan = MeterDrawing.measure(entry, reading,
                 layout.presentation.get(entry.id), screen.getScaleFactor(), screen.getScaledWidth() / 2);
+        stack.frame.overflow(entry.id, plan.above(), plan.below(), 0);
         if (editor != null) editor.record(entry, plan);
         return plan.outerWidth;
     }
@@ -283,6 +287,14 @@ public final class ProviderOverlay {
         GuiIngameForge.right_height = stack.frame.rightHeight();
     }
 
+    XpLevel.Placement level(FontRenderer font, String text, int width, int height) {
+        if (stack == null || !current() || player.experienceLevel <= 0
+                || !Integer.toString(player.experienceLevel).equals(text)
+                || width != screen.getScaledWidth() || height != screen.getScaledHeight()) return null;
+        reserve(false);
+        return XpDrawing.place(layout, stack.frame, width, height, screen.getScaleFactor(), font, text);
+    }
+
     int textOffset(int original, boolean message) {
         if (stack == null || !current()) return original;
         reserve(false);
@@ -298,7 +310,10 @@ public final class ProviderOverlay {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void finishLayout(RenderGameOverlayEvent.Post event) {
-        if (event.getType() == ALL && stack != null && current()) reserve(false);
+        if (event.getType() == ALL) {
+            XpDrawing.clear();
+            if (stack != null && current()) reserve(false);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

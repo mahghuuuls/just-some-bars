@@ -65,6 +65,27 @@ class SurvivalLayoutTest {
         assertEquals(height(initial, MANA), height(next, MANA));
     }
 
+    @Test void xpPlacementFollowsReservedHiddenAndTemporarilyRevealedRows() {
+        layout.hunger(HIDDEN);
+        Registration stamina = add(STAMINA, 10, true, Reading.resource(100, 100));
+        for (SurvivalLayout.Spacing mode : new SurvivalLayout.Spacing[]{AUTOMATIC, FIXED, COMPACT}) {
+            layout.spacing(mode);
+            // PlanFixture is 104 wide, so a present row blocks both center and right.
+            int idle = mode == COMPACT ? 207 : 106;
+            assertEquals(idle, XpLevel.DEFAULT.place(frame(null, 39, 300).frame, 427, 240, 12, 9, 1, 1, 0, 0).x);
+            assertTrue(stamina.feedback().confirmedShortage(time + 1));
+            assertEquals(106, XpLevel.DEFAULT.place(frame(null, 39, 300).frame, 427, 240, 12, 9, 1, 1, 0, 0).x);
+            time += 1000;
+            assertEquals(idle, XpLevel.DEFAULT.place(frame(null, 39, 300).frame, 427, 240, 12, 9, 1, 1, 0, 0).x);
+        }
+        layout.spacing(FIXED);
+        stamina.release();
+        // The full air row still reserves its 91 pixels until its own override releases it.
+        assertEquals(308, XpLevel.DEFAULT.place(frame(null, 39, 300).frame, 427, 240, 12, 9, 1, 1, 0, 0).x);
+        layout.spacing(SurvivalLayout.AIR, COMPACT);
+        assertEquals(207, XpLevel.DEFAULT.place(frame(null, 39, 300).frame, 427, 240, 12, 9, 1, 1, 0, 0).x);
+    }
+
     @Test void overridesAndTemporaryRevealsNeverRewriteTheOrder() {
         Registration a = add(STAMINA, 10, true, Reading.resource(100, 100));
         add(MANA, 20, true, Reading.resource(30, 100));

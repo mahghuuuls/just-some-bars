@@ -92,6 +92,7 @@ public final class StatusDrawing {
                 }
                 if (block.height > 0) {
                     frame.add(id, def.entry.side, def.entry.order, block.width, block.height, block.spec.gap);
+                    frame.overflow(id, block.aboveRows, block.lowest - block.height, 0);
                     blocks.add(block);
                 }
             } catch (RuntimeException | LinkageError error) {
@@ -124,7 +125,7 @@ public final class StatusDrawing {
         final Definition def;
         final Presentation.Spec spec;
         final List<Line> lines = new ArrayList<>();
-        int width, height;
+        int width, height, aboveRows, lowest;
         final MeterDrawing.ItemIcon itemIcon;
         final Item item;
 
@@ -158,6 +159,12 @@ public final class StatusDrawing {
             int lineHeight = rowHeight(spec.height, icon, textHeight, above);
             width = Math.max(width, outer + sideWidth);
             if (height > 0) height += spec.gap;
+            if (plan != null) {
+                int body = spec.textAbove ? Math.max(spec.height, icon) : lineHeight;
+                int bottom = height + lineHeight - (body - spec.height) / 2;
+                aboveRows = Math.max(aboveRows, spec.height + plan.above() - bottom);
+                lowest = Math.max(lowest, bottom + plan.below());
+            }
             if (effect != null) lines.add(new Line(value, height, lineHeight, outer, effect, icon, labels));
             height += lineHeight;
         }

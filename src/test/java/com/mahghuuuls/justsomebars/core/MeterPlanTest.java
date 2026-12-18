@@ -21,6 +21,30 @@ class MeterPlanTest {
         return new MeterPlan(mana, r, settings.get(mana.id), scale, 213, 9, text -> text.length() * 6);
     }
 
+    @Test void levelClearanceUsesActualIconInsetAndLabelHeight() {
+        settings.global(HEIGHT, 9);
+        settings.global(ICON, 10);
+        HudGroups groups = new HudGroups();
+        groups.group("slot", HudGroups.Anchor.BOTTOM_LEFT, HudGroups.Growth.UP, 200, -36);
+        groups.assign(mana.id, "slot", null);
+        for (int percent : new int[]{50, 250, 50}) {
+            settings.global(TEXT_PERCENT, percent);
+            MeterPlan meter = plan(Reading.resource(50, 100), 2);
+            HudGroups.Frame frame = groups.new Frame();
+            frame.add(mana.id, mana.side, 0, meter.outerWidth, meter.height, 1);
+            frame.overflow(mana.id, meter.above(), meter.below(), 0);
+            frame.place(480, 270, 39, 39);
+            if (percent == 50) {
+                assertEquals(1, meter.above());
+                assertEquals(0, meter.below());
+                assertEquals(234, XpLevel.DEFAULT.place(frame, 480, 270, 12, 9, 1, 1, 0, 0).x);
+            } else {
+                assertTrue(meter.below() > 0);
+                assertEquals(335, XpLevel.DEFAULT.place(frame, 480, 270, 12, 9, 1, 1, 0, 0).x);
+            }
+        }
+    }
+
     @Test void contentNeverResizesOrRecomputesTheResource() {
         Reading r = Reading.resource(18, 20);
         assertEquals("18", plan(r, 2).text);

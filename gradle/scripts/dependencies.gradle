@@ -40,7 +40,7 @@ dependencies {
     testImplementation statusworks
 
     // Optional local test tooling. Never required to compile or package the mod.
-    def toolkit = file('dev-libs/agenttesttoolkit-1.12.0.jar')
+    def toolkit = file('dev-libs/agenttesttoolkit-1.13.0.jar')
     if (toolkit.isFile()) {
         runtimeOnly rfg.deobf(files(toolkit))
     }

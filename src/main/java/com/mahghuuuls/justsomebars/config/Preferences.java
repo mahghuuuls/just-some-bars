@@ -22,10 +22,14 @@ final class Preferences {
 
     private Preferences() {}
 
+    static boolean xp(String key) {
+        return key.equals("xp_position") || key.equals("xp_text_percent") || key.equals("xp_offset_y");
+    }
+
     static boolean includes(String section, String key, boolean appearance) {
         if (section.equals("groups")) return !appearance && GROUP.contains(key);
         if (STYLE.contains(key) || !appearance && SIZE.contains(key)) return true;
-        if (section.equals("global")) return key.equals("feedback") || !appearance && key.equals("absorption");
+        if (section.equals("global")) return key.equals("feedback") || !appearance && (key.equals("absorption") || xp(key));
         return EFFECTS.contains(key) || !appearance && DISPLAY.contains(key);
     }
 

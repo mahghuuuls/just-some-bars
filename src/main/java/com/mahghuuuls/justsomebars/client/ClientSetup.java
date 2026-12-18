@@ -34,6 +34,7 @@ public final class ClientSetup {
         return providers == null ? original : providers.textOffset(original, message);
     }
 
+
     static LayoutScreen editor() {
         GuiScreen screen = Minecraft.getMinecraft().currentScreen;
         return screen instanceof LayoutScreen ? (LayoutScreen) screen : null;

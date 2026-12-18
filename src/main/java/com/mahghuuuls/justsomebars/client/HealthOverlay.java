@@ -77,18 +77,27 @@ public final class HealthOverlay {
         plan = MeterDrawing.measure(MeterDrawing.HEALTH, health, spec, scale, space);
         badge = choice == Bonus.BESIDE || (choice == Bonus.OVERLAY && bonus.value > bonus.high)
                 ? MeterDrawing.badge(plan, bonus, bonusSpec, space, scale) : null;
+        MeterPlan separate = choice == Bonus.SEPARATE
+                ? MeterDrawing.measure(MeterDrawing.BONUS, bonus, bonusSpec, scale, space) : null;
         LayoutScreen editor = ClientSetup.editor();
         if (editor != null) {
             editor.record(MeterDrawing.HEALTH, plan);
             if (badge != null) editor.record(MeterDrawing.BONUS, badge);
-            if (choice == Bonus.SEPARATE) editor.record(MeterDrawing.BONUS,
-                    MeterDrawing.measure(MeterDrawing.BONUS, bonus, bonusSpec, scale, space));
+            if (separate != null) editor.record(MeterDrawing.BONUS, separate);
         }
         HudGroups.Frame rows = layout.active().frame;
+        int badgeIcon = badge == null ? 0 : badge.iconSize - spec.height;
+        int badgeText = badge == null ? 0 : badge.labelHeight - spec.height;
+        rows.overflow(MeterDrawing.HEALTH.id, Math.max(plan.above(), Math.max(badgeIcon + 1, badgeText) / 2),
+                Math.max(plan.below(), Math.max(badgeIcon, badgeText + 1) / 2), 0);
         rows.add(MeterDrawing.HEALTH.id, Side.LEFT, Integer.MIN_VALUE,
                 plan.outerWidth + (badge == null ? 0 : badge.outerWidth + 3), spec.height, spec.gap);
         if (choice == Bonus.SEPARATE || (layout.bonus == Bonus.SEPARATE
                 && layout.reserves(MeterDrawing.BONUS.id, false))) {
+            if (separate != null) {
+                int reserved = bonusSpec.width + (bonusSpec.icon ? bonusSpec.iconSize + 2 : 0);
+                rows.overflow(MeterDrawing.BONUS.id, separate.above(), separate.below(), separate.outerWidth - reserved);
+            }
             rows.add(MeterDrawing.BONUS.id, Side.LEFT, Integer.MIN_VALUE + 1,
                     bonusSpec.width + (bonusSpec.icon ? bonusSpec.iconSize + 2 : 0), bonusSpec.height, bonusSpec.gap);
         }

@@ -3,5 +3,6 @@
   "minVersion": "0.8",
   "package": "com.mahghuuuls.justsomebars.compat.text",
   "compatibilityLevel": "JAVA_8",
-  "client": ["OverlayTextMixin"]
+  "plugin": "com.mahghuuuls.justsomebars.compat.XpVerifier",
+  "client": ["OverlayTextMixin", "XpMixin"]
 }

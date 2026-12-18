@@ -78,6 +78,15 @@ public final class MeterPlan {
         outside = outerWidth > space;
     }
 
+    // Tall icons use a whole-unit inset biased upward. Label edges round outward.
+    public int above() {
+        return Math.max(0, (Math.max(iconSize, labelHeight) - height + 1) / 2);
+    }
+
+    public int below() {
+        return Math.max(0, Math.max(iconSize - height, labelHeight - height + 1) / 2);
+    }
+
     public static Mode resolve(Entry entry, Reading reading, Spec spec) {
         if (reading.range == Reading.Range.NONE) return Mode.VALUE;
         return entry.modes.contains(spec.mode) ? spec.mode : entry.preferred;

@@ -1,6 +1,9 @@
 package com.mahghuuuls.justsomebars.client.editor;
 
 import com.mahghuuuls.justsomebars.api.v1.Entry;
+import com.mahghuuuls.justsomebars.client.XpDrawing;
+import com.mahghuuuls.justsomebars.core.XpLevel;
+import net.minecraft.client.renderer.GlStateManager;
 import com.mahghuuuls.justsomebars.api.v1.Feedback.Effect;
 import com.mahghuuuls.justsomebars.api.v1.Reading;
 import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
@@ -23,6 +26,7 @@ import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.ScaledResolution;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -43,7 +47,9 @@ final class AppearancePanel extends Gui {
 
     private static final String ARMOR = "justsomebars:armor", TOUGH = "justsomebars:toughness",
             SHIELD = "justsomebars:magic_shielding";
-    private static final String[] TABS = {"Layout", "Display", "Style", "Colors", "Effects", "Trail"};
+    private static final String[] TABS = {"Layout", "Display", "Style", "Colors", "Effects", "Trail", "XP Level"};
+    private static final int[] TAB_WIDTHS = {42, 46, 36, 40, 46, 34, 52};
+    private String xpStatus = "";
     private static final String[] TARGETS = {"color", "background", "border", "text", "trailColor"};
     private static final String[] NAMES = {"Fill", "Track", "Frame", "Text", "Trail"};
     private final Minecraft mc = Minecraft.getMinecraft();
@@ -94,6 +100,7 @@ final class AppearancePanel extends Gui {
         controls.clear();
     }
 
+    boolean xpTab() { return tab == 6; }
     boolean layout() { return tab == 0; }
     boolean valid() { return input == null || message == null; }
     String problem() {
@@ -107,6 +114,7 @@ final class AppearancePanel extends Gui {
                 }
             }
         }
+        if (tab == 6) return null;
         if (overlayConflict()) return "Overlay needs a health bar. Fix in Display.";
         if (conflict()) return "Original shielding needs original armor. See Display.";
         return null;
@@ -137,10 +145,12 @@ final class AppearancePanel extends Gui {
 
     String hint() {
         if (input != null) return prompt + "   Enter confirms. Esc cancels.";
+        if (xpTab()) return "* Custom. Right-click to inherit defaults.";
         return "* Override. Right-click to inherit. Save * = unsaved.";
     }
 
     String status(boolean edited) {
+        if (xpTab()) return xpStatus;
         if (id.equals(MeterDrawing.FOOD.id) && foodClaimed) return "Hunger is managed by the food mod.";
         if (draft.preview.pending(id)) return "New entry / enable it or unlock in Defaults.";
         if (input != null) return prompt.equals("Hex color") ? "#RRGGBB or #AARRGGBB" : "";
@@ -466,19 +476,90 @@ final class AppearancePanel extends Gui {
         sample = new FeedbackSample(draft.preview, entry, source, effect, System.nanoTime() / 1_000_000L);
     }
 
-    void draw(String selected, String label, boolean all, boolean mountSample, int percent, int mx, int my, float ticks, Actions actions) {
+    private void xpNumber(int x, int width, String key, String title, String suffix, int current, boolean enabled) {
+        add(x, 23, width, mark(null, key) + title + " " + current + suffix, () ->
+                edit(title + (suffix.equals("%") ? " (75-150)" : " (-12 to 12)"), Integer.toString(current), value -> {
+                    int n = Integer.parseInt(value);
+                    if (!(suffix.equals("%") ? XpLevel.validSize(n) : XpLevel.validOffset(n)))
+                        throw new IllegalArgumentException();
+                    draft.set(null, key, Integer.toString(n));
+                }), () -> draft.set(null, key, null));
+        controls.get(controls.size() - 1).button.enabled = enabled;
+    }
+
+    private String fallback(XpLevel.Placement p) {
+        String side = name(p.side.name());
+        switch (p.obstacle) {
+            case OFFHAND: return "Offhand in the way. Using " + side + ".";
+            case COOLDOWN: return "Attack indicator in the way. Using " + side + ".";
+            case ROWS: return "HUD rows in the way. Using " + side + ".";
+            case EDGE: return "Beyond screen edge. Using " + side + ".";
+            case SIZE: return "Size unavailable. Using Vanilla.";
+            default: return "Neither side fits. Using Vanilla.";
+        }
+    }
+
+    private void xp(HudGroups.Frame frame, Actions actions) {
+        XpLevel xp = draft.preview.xp;
+        boolean enabled = xp.position != XpLevel.Position.VANILLA;
+        add(0, 0, 140, mark(null, "xp_position") + "Position: " + name(xp.position.name()), () -> {
+            XpLevel.Position[] positions = XpLevel.Position.values();
+            draft.set(null, "xp_position", positions[(xp.position.ordinal() + 1) % positions.length].name());
+        }, () -> draft.set(null, "xp_position", null));
+        add(144, 0, 90, "Reset all 3", () -> draft.resetXp(false), null);
+        add(238, 0, 70, "Move panel", actions::flip, null);
+        xpNumber(0, 100, "xp_text_percent", "Text size", "%", xp.percent, enabled);
+        xpNumber(104, 100, "xp_offset_y", "Offset", " px", xp.offset, enabled);
+        if (draft.hasPack()) add(208, 23, 100, "Use pack XP", () -> draft.resetXp(true), null);
+        else drawCenteredString(mc.fontRenderer, enabled ? "+ moves down" : "Saved values", left + 258, top + 29, 0xaaaaaa);
+
+        ScaledResolution r = new ScaledResolution(mc);
+        int w = r.getScaledWidth(), h = r.getScaledHeight(), gui = r.getScaleFactor();
+        String level = "100";
+        XpLevel.Placement p = XpDrawing.place(draft.preview, frame, w, h, gui, mc.fontRenderer, level);
+        boolean hook = mc.ingameGUI instanceof XpDrawing.Installed;
+        xpStatus = !hook ? "Preview only. XP hook unavailable in game."
+                : !enabled ? "Vanilla keeps the original size and position."
+                : p.fallback ? fallback(p)
+                : gui == 1 && xp.percent * draft.preview.presentation.get(null).textScale(gui) < 100 ? "GUI scale 1 keeps at least full-size digits."
+                : p.side == XpLevel.Position.VANILLA ? "Center is clear. Side settings saved."
+                : xp.position == XpLevel.Position.AUTOMATIC ? "Rows cover center. Auto tries right, then left."
+                : "Size and offset apply beside the XP bar.";
+        if (input != null) return;
+        int center = left + 154, strip = top + 69;
+        drawRect(left, top + 46, left + 308, top + 93, 0xff252630);
+        drawCenteredString(mc.fontRenderer, "Preview", center, top + 49, 0xdddddd);
+        GlStateManager.color(1, 1, 1, 1);
+        mc.getTextureManager().bindTexture(ICONS);
+        drawTexturedModalRect(center - 91, strip, 0, 64, 182, 5);
+        drawTexturedModalRect(center - 91, strip, 0, 69, 93, 5);
+        GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+        try {
+            GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            GL11.glScissor(left * gui, mc.displayHeight - (top + 93) * gui, 308 * gui, 47 * gui);
+            XpDrawing.sample(mc.fontRenderer, level, p, center - w / 2, strip - (h - 29));
+        } finally {
+            GL11.glPopAttrib();
+        }
+    }
+
+    void draw(HudGroups.Frame frame, String selected, String label, boolean all, boolean mountSample, int percent, int mx, int my, float ticks, Actions actions) {
         id = selected;
         controls.clear();
-        for (int i = 0; i < TABS.length; i++) {
+        for (int i = 0, x = 0; i < TABS.length; i++) {
             int choice = i;
-            int x = i * 52;
+            int width = TAB_WIDTHS[i];
             if (i == tab) {
-                drawRect(left + x, top - 22, left + x + 50, top, 0xf0151515);
-                drawCenteredString(mc.fontRenderer, TABS[i], left + x + 25, top - 16, 0xffff55);
-            } else add(x, -22, 50, TABS[i], () -> { tab = choice; sample = null; }, null);
+                drawRect(left + x, top - 22, left + x + width, top, 0xf0151515);
+                drawCenteredString(mc.fontRenderer, TABS[i], left + x + width / 2, top - 16, 0xffff55);
+            } else add(x, -22, width, TABS[i], () -> { tab = choice; sample = null; }, null);
+            x += width + 2;
         }
         if (!layout()) {
             drawRect(left - 4, top - 1, left + 312, top + 135, 0xff151515);
+        }
+        if (tab == 6) xp(frame, actions);
+        else if (!layout()) {
             List<String> rows = new ArrayList<>(readings.keySet());
             rows.removeIf(key -> com.mahghuuuls.justsomebars.core.StatusKey.parse(key) != null
                     && !draft.preview.selections.contains(key));

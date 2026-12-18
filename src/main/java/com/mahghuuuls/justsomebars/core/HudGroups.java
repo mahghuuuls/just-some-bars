@@ -154,11 +154,23 @@ public final class HudGroups {
         }
     }
 
+    private static final class Overhang {
+        final int above, below, left;
+
+        Overhang(int above, int below, int left) {
+            this.above = Math.max(0, above);
+            this.below = Math.max(0, below);
+            this.left = Math.max(0, left);
+        }
+    }
+
     /** Collect only visible and reserved rows, then place once after native HUD reservations. */
     public final class Frame {
         private final Map<String, Size> sizes = new HashMap<>();
         private Map<String, Box> boxes = java.util.Collections.emptyMap();
         private int screenWidth, screenHeight, baseLeft, baseRight;
+        private boolean placed;
+        private Map<String, Overhang> overflow;
         private final Map<Group, List<Item>> ratings = new HashMap<>();
         private int leftHeight, rightHeight, hotbarClearance, textClearance;
 
@@ -183,7 +195,10 @@ public final class HudGroups {
             if (!dirty && previous != null && previous != this && w == previous.screenWidth && h == previous.screenHeight
                     && left == previous.baseLeft && right == previous.baseRight && sizes.equals(previous.sizes)
                     && ratings.equals(previous.ratings)) {
+                screenWidth = w;
+                screenHeight = h;
                 boxes = previous.boxes;
+                placed = true;
                 leftHeight = previous.leftHeight;
                 rightHeight = previous.rightHeight;
                 hotbarClearance = previous.hotbarClearance;
@@ -251,6 +266,7 @@ public final class HudGroups {
                 if (group.anchor == Anchor.HOTBAR_LEFT) leftHeight = Math.max(leftHeight, clearance);
                 if (group.anchor == Anchor.HOTBAR_RIGHT) rightHeight = Math.max(rightHeight, clearance);
             }
+            placed = true;
             previous = this;
         }
 
@@ -273,5 +289,28 @@ public final class HudGroups {
         }
 
         public int textClearance() { return textClearance; }
+
+        /** Additional extents affect collisions only, even when nominal boxes are reused. */
+        public void overflow(String id, int above, int below, int left) {
+            if (above <= 0 && below <= 0 && left <= 0) return;
+            if (overflow == null) overflow = new HashMap<>();
+            overflow.put(id, new Overhang(above, below, left));
+        }
+
+        boolean occupied(int x, int y, int width, int height) {
+            for (Map.Entry<String, Box> row : boxes.entrySet()) {
+                Box box = row.getValue();
+                Overhang extra = overflow == null ? null : overflow.get(row.getKey());
+                int left = box.left - (extra == null ? 0 : extra.left);
+                int bottom = box.bottom + (extra == null ? 0 : extra.below);
+                int top = box.bottom - box.height - (extra == null ? 0 : extra.above);
+                if (x < box.left + box.width && x + width > left && y < bottom && y + height > top) return true;
+            }
+            return false;
+        }
+
+        boolean ready(int w, int h) {
+            return placed && w == screenWidth && h == screenHeight;
+        }
     }
 }

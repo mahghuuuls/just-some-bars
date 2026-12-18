@@ -6,6 +6,7 @@ import com.mahghuuuls.justsomebars.api.v1.Entry;
 import com.mahghuuuls.justsomebars.api.v1.Registration.Display;
 import com.mahghuuuls.justsomebars.api.v1.Style.Kind;
 import com.mahghuuuls.justsomebars.core.BarColors;
+import com.mahghuuuls.justsomebars.core.XpLevel;
 import com.mahghuuuls.justsomebars.core.HealthFrame;
 import com.mahghuuuls.justsomebars.core.HudGroups;
 import com.mahghuuuls.justsomebars.core.MeterEffects;
@@ -168,6 +169,14 @@ public final class Settings {
     // An explicit built-in reset suppresses inherited fields without hardcoding provider defaults.
     // A locked pack reset refreshes only the requested portion of the frozen snapshot.
     private void resetFields(JsonObject doc, String section, String name, boolean style, boolean usePack) {
+        resetFields(doc, section, name, style, usePack, false);
+    }
+
+    void resetXp(JsonObject doc, boolean usePack) {
+        resetFields(doc, "global", null, false, usePack, true);
+    }
+
+    private void resetFields(JsonObject doc, String section, String name, boolean style, boolean usePack, boolean xpOnly) {
         JsonObject overrides = fields(doc, section, name);
         JsonObject masks = fields(object(doc, "builtins"), section, name);
         JsonObject frozen = object(object(doc, "lock"), "defaults");
@@ -180,7 +189,7 @@ public final class Settings {
             Preferences.ensure(frozen, section, name);
         }
         for (String key : keys) {
-            if (!Preferences.includes(section, key, style)) continue;
+            if ((xpOnly && !Preferences.xp(key)) || !Preferences.includes(section, key, style)) continue;
             overrides.remove(key);
             masks.remove(key);
             if (!usePack) {
@@ -231,6 +240,9 @@ public final class Settings {
         layout.resetPreferences();
         JsonObject global = merged("global", null);
         dimensions(layout.presentation, global, null);
+        layout.xp = new XpLevel(choice(global, "xp_position", XpLevel.Position.class, XpLevel.DEFAULT.position),
+                integer(global, "xp_text_percent", XpLevel.DEFAULT.percent),
+                integer(global, "xp_offset_y", XpLevel.DEFAULT.offset));
         layout.effects.preset(choice(global, "feedback", FeedbackPolicy.Preset.class, FeedbackPolicy.Preset.NORMAL));
         layout.spacing(choice(global, "spacing", SurvivalLayout.Spacing.class, SurvivalLayout.Spacing.AUTOMATIC));
         layout.bonus = choice(global, "absorption", HealthFrame.Bonus.class, HealthFrame.Bonus.BESIDE);
@@ -399,7 +411,15 @@ public final class Settings {
         if (section.equals("global") && key.equals("feedback")) {
             return FeedbackPolicy.Preset.valueOf(string(v)) != null;
         }
-        if (section.equals("global")) return !key.equals("absorption") || HealthFrame.Bonus.valueOf(string(v)) != null;
+        if (section.equals("global")) {
+            switch (key) {
+                case "xp_position": return XpLevel.Position.valueOf(string(v)) != null;
+                case "xp_text_percent": return XpLevel.validSize(number(v));
+                case "xp_offset_y": return XpLevel.validOffset(number(v));
+                case "absorption": return HealthFrame.Bonus.valueOf(string(v)) != null;
+                default: return true;
+            }
+        }
         switch (key) {
             case "stepped": case "always": case "flash": case "pulse": case "fade":
             case "trail": case "marker": return v.getAsJsonPrimitive().isBoolean();

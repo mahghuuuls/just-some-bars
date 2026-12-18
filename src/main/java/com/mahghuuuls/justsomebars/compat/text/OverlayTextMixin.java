@@ -6,7 +6,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
-/** Only adjust Forge's bottom offsets. Retain the original font, message, opacity and lifetime. */
+
+/** Adjust only native text coordinates. Forge owns visibility, color and drawing. */
 @Mixin(value = GuiIngameForge.class, remap = false)
 public abstract class OverlayTextMixin {
     @ModifyConstant(method = "renderToolHighlight", constant = @Constant(intValue = 59), require = 0, allow = 1)

@@ -19,6 +19,7 @@ public final class SurvivalLayout {
     public final MeterEffects effects = new MeterEffects();
     public final StyleBook styles = new StyleBook();
     public final Presentation presentation = new Presentation();
+    public XpLevel xp = XpLevel.DEFAULT;
     public HudGroups groups = new HudGroups();
     private final Map<String, Display> owners = new HashMap<>();
     private final Map<String, Boolean> hideFull = new HashMap<>();
@@ -41,6 +42,7 @@ public final class SurvivalLayout {
         effects.reset();
         overrides.clear();
         presentation.reset();
+        xp = XpLevel.DEFAULT;
         styles.resetPreferences();
         spacing = Spacing.AUTOMATIC;
         bonus = HealthFrame.Bonus.BESIDE;

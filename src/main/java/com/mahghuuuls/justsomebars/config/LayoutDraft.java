@@ -158,7 +158,7 @@ public final class LayoutDraft {
             JsonObject fields = id == null ? section(doc, "global") : entry(doc, id);
             if (value == null) Settings.inherit(doc, id, key);
             else if ("true".equals(value) || "false".equals(value)) fields.addProperty(key, Boolean.valueOf(value));
-            else if (value.matches("[0-9]+")) fields.addProperty(key, Integer.parseInt(value));
+            else if (value.matches("-?[0-9]+")) fields.addProperty(key, Integer.parseInt(value));
             else fields.addProperty(key, value);
         });
     }
@@ -191,6 +191,10 @@ public final class LayoutDraft {
     public boolean reset(Scope scope, String id, String group, java.util.function.Function<String, String> groupOf,
                       boolean usePack) {
         return change(doc -> resolved.reset(doc, scope, id, group, groupOf, usePack && hasPack()));
+    }
+
+    public void resetXp(boolean usePack) {
+        change(doc -> resolved.resetXp(doc, usePack && hasPack()));
     }
 
     public String export() throws IOException { return files.export(resolved.portable()); }

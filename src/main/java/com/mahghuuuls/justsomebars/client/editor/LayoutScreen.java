@@ -329,7 +329,7 @@ public final class LayoutScreen extends GuiScreen {
         }
         if (drag != null) return;
         if (key == Keyboard.KEY_SPACE && !Keyboard.isRepeatEvent()) inspect = !inspect;
-        if (inspect) return;
+        if (inspect || appearance.xpTab()) return;
         int dx = (key == Keyboard.KEY_LEFT ? -1 : key == Keyboard.KEY_RIGHT ? 1 : 0);
         int dy = (key == Keyboard.KEY_UP ? -1 : key == Keyboard.KEY_DOWN ? 1 : 0);
         if (dx != 0 || dy != 0) {
@@ -394,6 +394,7 @@ public final class LayoutScreen extends GuiScreen {
             }
             return;
         }
+        if (appearance.xpTab()) return;
         String id = hit(x, y);
         if (id == null) return;
         selected = id;
@@ -499,6 +500,7 @@ public final class LayoutScreen extends GuiScreen {
             record(entry, plan);
             frame.add(entry.id, entry.side, i == 2 ? Integer.MAX_VALUE : Integer.MIN_VALUE,
                     plan.outerWidth, spec.height, spec.gap);
+            frame.overflow(entry.id, plan.above(), plan.below(), 0);
         }
         frame.place(width, height, 39, 39);
         for (int i = 0; i < examples.length; i++) {
@@ -560,7 +562,7 @@ public final class LayoutScreen extends GuiScreen {
             for (int j = 0; j < i; j++) {
                 if (b.intersects(frame.box(entries.get(j)))) warning = "Overlap / " + label(id);
             }
-            if (id.equals(selected)) outline(b.left - 1, b.bottom - b.height - 1, b.width + 2, b.height + 2, 0xffffff55);
+            if (!appearance.xpTab() && id.equals(selected)) outline(b.left - 1, b.bottom - b.height - 1, b.width + 2, b.height + 2, 0xffffff55);
         }
         if (drag != null && (x != drag.x || y != drag.y)) {
             drag.draw(x, y);
@@ -569,7 +571,7 @@ public final class LayoutScreen extends GuiScreen {
         }
         boolean mountSample = examples ? previewMount() : preview().active().sample(SurvivalLayout.MOUNT);
 
-        appearance.draw(selected, label(selected), all, mountSample, percent, x, y, ticks, new AppearancePanel.Actions() {
+        appearance.draw(frame, selected, label(selected), all, mountSample, percent, x, y, ticks, new AppearancePanel.Actions() {
             public void select(String id) { selected = id; }
             public void flip() { bottom = !bottom; initGui(); }
             public void show() { all = !all; }
@@ -589,7 +591,7 @@ public final class LayoutScreen extends GuiScreen {
         caption(7, percent < 0 ? (all || mountSample ? "Samples" : "Live") : "Test " + percent + "%");
         caption(8, "Diagnostics");
         caption(9, reorder ? "Reorder" : "Drag group");
-        caption(14, draft.canUndo() ? "Save *" : "Save");
+        caption(14, draft.canUndo() ? (appearance.xpTab() ? "Save edits" : "Save *") : "Save");
         buttonList.get(14).enabled = validField() && appearance.valid();
         buttonList.get(10).enabled = draft.canUndo();
         buttonList.get(11).enabled = draft.canRedo();
@@ -602,7 +604,7 @@ public final class LayoutScreen extends GuiScreen {
                 : "Drag to pins. Arrows nudge. Space hides controls.";
         if (!appearance.layout()) hint = appearance.hint();
         drawString(fontRenderer, hint, left, top + 117, 0xffffff);
-        String status = !error.isEmpty() ? error : warning;
+        String status = !error.isEmpty() ? error : appearance.xpTab() ? "" : warning;
         String problem = appearance.problem();
         if (problem != null) status = problem;
         if (!appearance.layout() && status.isEmpty()) status = appearance.status(draft.canUndo());
@@ -620,6 +622,7 @@ public final class LayoutScreen extends GuiScreen {
             if (!b.visible || !b.isMouseOver()) continue;
             if (!b.enabled) drawHoveringText(b.id == 10 ? "Edit the layout first."
                     : b.id == 11 ? "Undo an edit first." : "Fix the number or press Esc.", x, y);
+            else if (b.id == 14 && appearance.xpTab()) drawHoveringText("Save all tabs and close", x, y);
             else if (b.id == 15) drawHoveringText("Select pools, statuses, cooldowns and marks", x, y);
             else if (b.id == 3) drawHoveringText("Move controls to the opposite edge", x, y);
             else if (b.id == 5) drawHoveringText("Apply dimensions to this row or all rows", x, y);
